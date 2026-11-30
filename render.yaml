@@ -1,0 +1,27 @@
+# Render blueprint: deploys the Start Smart Alumni Portal as one web service.
+# The Express API also serves the built React site, so there is a single link.
+# In Render: New → Blueprint → pick this repo/branch, then fill in the values
+# marked "sync: false" (they are secrets and are never stored in Git).
+services:
+  - type: web
+    name: start-smart-alumni-portal
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Skip the ~100 MB local test database download during the build
+      - key: MONGOMS_DISABLE_POSTINSTALL
+        value: "1"
+      # MongoDB Atlas connection string, e.g. mongodb+srv://user:pass@cluster.xxxx.mongodb.net/overall360
+      - key: MONGODB_URI
+        sync: false
+      # Password for the demo sign-in accounts created on first start
+      - key: SEED_DEMO_PASSWORD
+        sync: false
+      # Signs sign-in tokens; Render generates a strong random value
+      - key: JWT_SECRET
+        generateValue: true

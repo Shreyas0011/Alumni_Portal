@@ -74,7 +74,7 @@ const Navbar = ({ hidden = false }) => {
                 {labels ? labels.portal : 'Alumni Connect'}
               </div>
               <div className="sub">
-                {labels ? labels.tagline : 'Portal · Transcend'}
+                {labels ? labels.tagline : 'Alumni Portal'}
               </div>
             </div>
           </Link>

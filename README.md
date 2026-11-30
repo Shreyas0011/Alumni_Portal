@@ -1,4 +1,4 @@
-# Overall360 · Transcend Alumni Portal
+# Start Smart · Alumni Portal (prototype)
 
 React (Vite) frontend + Express API with **MongoDB** as the main database.
 
@@ -21,10 +21,10 @@ The sign-in page is the first page. Each role has its own email, and the server 
 
 | Email | Role | Lands on |
 |---|---|---|
-| `superadmin@transcendgroup.org` | Super Admin | Admin portal (`/admin`) |
-| `admin@transcendgroup.org` | Admin | Admin portal (`/admin`) |
-| `professor@transcendgroup.org` | Professor | Faculty portal (`/professor/dashboard`) |
-| `student@transcendgroup.org` | Student | Student portal (profile completion first) |
+| `superadmin@startsmart.edu` | Super Admin | Admin portal (`/admin`) |
+| `admin@startsmart.edu` | Admin | Admin portal (`/admin`) |
+| `professor@startsmart.edu` | Professor | Faculty portal (`/professor/dashboard`) |
+| `student@startsmart.edu` | Student | Student portal (profile completion first) |
 | Seeded alumni emails, e.g. `priya@goldman.com` | Alumni | Alumni portal (`/alumni/dashboard`) |
 
 Sign-in returns a session token (JWT, signed with `JWT_SECRET`). Every API call checks it:
@@ -49,3 +49,22 @@ their own profile. Pages are guarded the same way in the browser (`src/lib/roles
 
 The frontend on Vercel needs the API hosted separately (Render, Railway, etc.).
 Set `VITE_API_URL` to the API's address when building the frontend, and set `CLIENT_ORIGIN` on the API.
+
+## Deploy (Render + MongoDB Atlas, free tiers)
+
+The Express server also serves the built site (`npm run build` → `dist/`), so the
+portal deploys as **one web service** with one link.
+
+1. **MongoDB Atlas** – create a free cluster, a database user, allow network
+   access from anywhere (`0.0.0.0/0`), and copy the connection string
+   (`mongodb+srv://USER:PASSWORD@CLUSTER/overall360?retryWrites=true&w=majority`).
+2. **Render** – *New → Blueprint*, choose this repository and branch. Render reads
+   `render.yaml` and asks for:
+   - `MONGODB_URI` – the Atlas connection string
+   - `SEED_DEMO_PASSWORD` – password for the demo accounts created on first start
+   (`JWT_SECRET` is generated automatically.)
+3. Open the `https://<service>.onrender.com` link. The first start seeds the demo
+   accounts and sample content.
+
+Free Render services sleep after ~15 minutes without visitors; the next visit
+takes about a minute to wake the server.

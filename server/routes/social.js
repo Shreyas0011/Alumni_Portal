@@ -319,7 +319,7 @@ router.post('/import', async (req, res, next) => {
           degree: String(row.degree || row.branch || existing.branch || '').trim(), company: String(row.company || '').trim(),
           profession: String(row.profession || row.designation || '').trim(), phone: String(row.phone || '').trim(),
           dob: String(row.dob || '').trim(), linkedin: String(row.linkedin || '').trim(), location: String(row.location || '').trim(),
-          college: 'Transcend College of Commerce', approvedAt: new Date().toISOString(),
+          college: 'Start Smart College of Commerce', approvedAt: new Date().toISOString(),
         };
         Object.assign(existing, { role: 'alumni', profileStatus: 'approved', batch, branch: entry.degree || existing.branch });
         await existing.save();
@@ -333,7 +333,7 @@ router.post('/import', async (req, res, next) => {
         degree: String(row.degree || row.branch || '').trim(), company: String(row.company || '').trim(),
         profession: String(row.profession || row.designation || '').trim(), phone: String(row.phone || '').trim(),
         dob: String(row.dob || '').trim(), linkedin: String(row.linkedin || '').trim(), location: String(row.location || '').trim(),
-        college: 'Transcend College of Commerce', importedAt: new Date().toISOString(),
+        college: 'Start Smart College of Commerce', importedAt: new Date().toISOString(),
       };
       await User.create({ email, name, role: 'alumni', profileStatus: 'approved', batch, branch: entry.degree, passwordHash: await bcrypt.hash(tempPassword, 10) });
       added.push(entry);

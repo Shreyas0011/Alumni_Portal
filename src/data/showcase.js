@@ -63,10 +63,10 @@ export const ALUMNI_FIRMS = [
 
 /* ── Universities of the group ───────────────────────────────────────── */
 export const UNIVERSITIES = [
-  { name: 'Transcend University of Commerce', city: 'Mumbai', est: 1968, students: '14,200', programs: ['B.Com', 'M.Com', 'MBA', 'Ph.D'], ranking: 'NAAC A++', image: unsplash('1562774053-701939374585', 900) },
-  { name: 'Transcend School of Business', city: 'Bengaluru', est: 1994, students: '6,800', programs: ['BBA', 'MBA', 'Executive MBA'], ranking: 'NIRF Top 40', image: unsplash('1592280771190-3e2e4d571952', 900) },
-  { name: 'Transcend Institute of Finance', city: 'Chennai', est: 2003, students: '4,100', programs: ['B.Com (Hons)', 'CFA Track', 'FRM'], ranking: 'AACSB Member', image: unsplash('1607237138185-eedd9c632b0b', 900) },
-  { name: 'Transcend Global Campus', city: 'Dubai', est: 2015, students: '2,600', programs: ['BBA', 'M.Sc Finance'], ranking: 'KHDA Rated', image: unsplash('1576495199011-eb94736d05d6', 900) },
+  { name: 'Start Smart University of Commerce', city: 'Mumbai', est: 1968, students: '14,200', programs: ['B.Com', 'M.Com', 'MBA', 'Ph.D'], ranking: 'NAAC A++', image: unsplash('1562774053-701939374585', 900) },
+  { name: 'Start Smart School of Business', city: 'Bengaluru', est: 1994, students: '6,800', programs: ['BBA', 'MBA', 'Executive MBA'], ranking: 'NIRF Top 40', image: unsplash('1592280771190-3e2e4d571952', 900) },
+  { name: 'Start Smart Institute of Finance', city: 'Chennai', est: 2003, students: '4,100', programs: ['B.Com (Hons)', 'CFA Track', 'FRM'], ranking: 'AACSB Member', image: unsplash('1607237138185-eedd9c632b0b', 900) },
+  { name: 'Start Smart Global Campus', city: 'Dubai', est: 2015, students: '2,600', programs: ['BBA', 'M.Sc Finance'], ranking: 'KHDA Rated', image: unsplash('1576495199011-eb94736d05d6', 900) },
 ];
 
 /* ── Campus landmarks for Explore Campus ─────────────────────────────── */

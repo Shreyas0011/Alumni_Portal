@@ -114,7 +114,7 @@ const Events = () => {
 
       <PageHeader
         title="Events"
-        subtitle="Summits, workshops, reunions and networking nights for the Transcend Commerce alumni network."
+        subtitle="Summits, workshops, reunions and networking nights for the Start Smart alumni network."
         actions={(
           <div className="seg" role="tablist" aria-label="When">
             <button role="tab" aria-selected={when === 'upcoming'} onClick={() => setWhen('upcoming')}>Upcoming <span className="count">{upcoming.length}</span></button>

@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────────────────────
-   Overall360 · Transcend Campus OS unified gateway
+   Start Smart · alumni portal sign-in
    Blue + white glass surface on a faint blueprint grid.
    ───────────────────────────────────────────────────────────── */
 
@@ -53,19 +53,10 @@
 
 /* ── Logo (source PNG has wide padding, so crop it to the mark) ── */
 .o360-logo-wrap {
-  --w: 152px;
-  display: block;
-  width: var(--w);
-  height: calc(var(--w) * 0.222);
-  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
   flex-shrink: 0;
-}
-.o360-logo-wrap img {
-  display: block;
-  width: calc(var(--w) * 1.185);
-  max-width: none;
-  margin-top: calc(var(--w) * -0.192);
-  margin-left: calc(var(--w) * -0.088);
 }
 
 /* ── Glass card ── */
