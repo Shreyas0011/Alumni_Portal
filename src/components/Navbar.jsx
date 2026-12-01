@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { memo, useState, useMemo, useCallback } from 'react';
 import BrandLogo from './BrandLogo';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -6,52 +6,50 @@ import { Users, GraduationCap, Calendar, Menu, X, ShieldCheck, ChevronRight, Log
 import { useData } from '../context/DataContext';
 import { useSocial } from '../context/SocialContext';
 import NotificationBell from './NotificationBell';
-import { openSearch } from './SearchPalette';
+import { openSearch } from '../lib/search';
 import { useAuth } from '../context/AuthContext';
 import { homeFor, canAccess, isAdminRole, ROLE_LABELS } from '../lib/roles';
 
-const Navbar = ({ hidden = false }) => {
+const Navbar = memo(({ hidden = false }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const loc = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { events } = useData();
   const { unreadMessages } = useSocial();
-  // Real counts only: upcoming events and unread messages
-  const today = new Date().toISOString().slice(0, 10);
-  const upcomingEvents = events.filter(e => e.date && e.date >= today).length;
 
-  const handleLogout = () => {
+  const upcomingEvents = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return events.filter((e) => e.date && e.date >= today).length;
+  }, [events]);
+
+  const handleLogout = useCallback(() => {
     logout();
     navigate('/');
-  };
-
-  const baseLinks = [
-    { name: 'Messages', path: '/messages', icon: <MessageSquare size={18} />, badge: unreadMessages || null },
-    { name: 'Directory', path: '/directory', icon: <Users size={18} /> },
-    { name: 'Yearbook', path: '/yearbook', icon: <BookImage size={18} /> },
-    { name: 'Mentorship', path: '/mentorship', icon: <GraduationCap size={18} /> },
-    { name: 'Events', path: '/events', icon: <Calendar size={18} />, badge: upcomingEvents || null },
-    { name: 'Jobs & Referrals', path: '/jobs', icon: <Briefcase size={18} /> },
-    { name: 'Career Hub', path: '/career', icon: <Rocket size={18} /> },
-    { name: 'Explore Campus', path: '/campus', icon: <Landmark size={18} /> },
-  ];
-
-  // Only the pages this role may open (RBAC, see src/lib/roles.js)
-  const getRoleLinks = () => {
-    if (!user) return [];
-    const home = homeFor(user);
-    const links = isAdminRole(user.role)
-      ? []
-      : [{ name: 'Dashboard', path: home, icon: <LayoutGrid size={18} /> }];
-    return [...links, ...baseLinks.filter(l => canAccess(user, l.path))];
-  };
+  }, [logout, navigate]);
 
   const homePath = homeFor(user);
   const labels = user ? ROLE_LABELS[user.role] : null;
   const showAdmin = Boolean(user) && isAdminRole(user.role);
 
-  const navLinks = getRoleLinks();
+  // Only the pages this role may open (RBAC, see src/lib/roles.js)
+  const navLinks = useMemo(() => {
+    if (!user) return [];
+    const baseLinks = [
+      { name: 'Messages', path: '/messages', icon: <MessageSquare size={18} />, badge: unreadMessages || null },
+      { name: 'Directory', path: '/directory', icon: <Users size={18} /> },
+      { name: 'Yearbook', path: '/yearbook', icon: <BookImage size={18} /> },
+      { name: 'Mentorship', path: '/mentorship', icon: <GraduationCap size={18} /> },
+      { name: 'Events', path: '/events', icon: <Calendar size={18} />, badge: upcomingEvents || null },
+      { name: 'Jobs & Referrals', path: '/jobs', icon: <Briefcase size={18} /> },
+      { name: 'Career Hub', path: '/career', icon: <Rocket size={18} /> },
+      { name: 'Explore Campus', path: '/campus', icon: <Landmark size={18} /> },
+    ];
+    const links = isAdminRole(user.role)
+      ? []
+      : [{ name: 'Dashboard', path: homePath, icon: <LayoutGrid size={18} /> }];
+    return [...links, ...baseLinks.filter((l) => canAccess(user, l.path))];
+  }, [user, homePath, unreadMessages, upcomingEvents]);
 
   return (
     <>
@@ -184,6 +182,8 @@ const Navbar = ({ hidden = false }) => {
       </AnimatePresence>
     </>
   );
-};
+});
+
+Navbar.displayName = 'Navbar';
 
 export default Navbar;

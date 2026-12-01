@@ -35,17 +35,17 @@ const NotificationBell = ({ align = 'right' }) => {
 
   return (
     <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
-      <button className="btn-icon btn-ghost" onClick={toggle} aria-label={unreadAlerts ? `Notifications, ${unreadAlerts} unread` : 'Notifications'} aria-expanded={open} style={{ position: 'relative' }}>
-        <Bell size={20} />
+      <button className="btn-icon btn-ghost" onClick={toggle} aria-label={unreadAlerts ? `Notifications, ${unreadAlerts} unread` : 'Notifications'} aria-expanded={open} style={{ position: 'relative', borderRadius: '50%' }}>
+        <Bell size={18} />
         {unreadAlerts > 0 && (
-          <span style={{ position: 'absolute', top: 4, right: 4, minWidth: 16, height: 16, padding: '0 4px', background: '#ef4444', color: '#fff', borderRadius: 99, fontSize: '0.6rem', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #fff' }}>
+          <span style={{ position: 'absolute', top: 3, right: 3, minWidth: 16, height: 16, padding: '0 4px', background: '#ff3b30', color: '#fff', borderRadius: 99, fontSize: '0.6rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #fff' }}>
             {unreadAlerts > 9 ? '9+' : unreadAlerts}
           </span>
         )}
       </button>
       {open && (
-        <div className="card" role="menu" style={{ position: 'absolute', top: 'calc(100% + 8px)', [align]: 0, width: 'min(360px, calc(100vw - 2rem))', padding: 0, zIndex: 1500, boxShadow: 'var(--shadow-lg)', overflow: 'hidden' }}>
-          <div style={{ padding: '0.85rem 1rem', borderBottom: '1px solid var(--border)', fontWeight: 800, fontSize: '0.9rem' }}>Notifications</div>
+        <div className="card apple-glass-popover" role="menu" style={{ position: 'absolute', top: 'calc(100% + 10px)', [align]: 0, width: 'min(360px, calc(100vw - 2rem))', padding: 0, zIndex: 1500, borderRadius: 20, overflow: 'hidden' }}>
+          <div style={{ padding: '0.9rem 1.1rem', borderBottom: '1px solid var(--border)', fontWeight: 700, fontSize: '0.9rem', letterSpacing: '-0.015em' }}>Notifications</div>
           <div style={{ maxHeight: 380, overflowY: 'auto' }}>
             {alerts.length === 0 ? (
               <div style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
@@ -55,11 +55,11 @@ const NotificationBell = ({ align = 'right' }) => {
               const Icon = ICONS[a.type] || Bell;
               return (
                 <button key={a.id} role="menuitem" onClick={() => { setOpen(false); if (a.link) navigate(a.link); }}
-                  style={{ display: 'flex', gap: '0.7rem', width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', borderBottom: '1px solid var(--gray-100)', background: a.read ? '#fff' : 'var(--blue-50)', cursor: 'pointer' }}>
-                  <span style={{ width: 32, height: 32, borderRadius: 10, background: '#fff', border: '1px solid var(--border)', color: 'var(--blue-700)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon size={15} /></span>
+                  style={{ display: 'flex', gap: '0.75rem', width: '100%', textAlign: 'left', padding: '0.8rem 1.05rem', border: 'none', borderBottom: '1px solid rgba(15, 23, 42, 0.06)', background: a.read ? 'transparent' : 'rgba(0, 113, 227, 0.06)', cursor: 'pointer' }}>
+                  <span style={{ width: 32, height: 32, borderRadius: 10, background: 'rgba(255, 255, 255, 0.9)', border: '1px solid rgba(15, 23, 42, 0.07)', color: 'var(--blue-700)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon size={15} /></span>
                   <span style={{ minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 700, fontSize: '0.82rem', lineHeight: 1.35 }}>{a.title}</span>
-                    {a.body && <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.body}</span>}
+                    <span style={{ display: 'block', fontWeight: 600, fontSize: '0.84rem', lineHeight: 1.35, color: 'var(--text-main)' }}>{a.title}</span>
+                    {a.body && <span style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.body}</span>}
                     <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--text-dim)', marginTop: 2 }}>{ago(a.createdAt)}</span>
                   </span>
                 </button>

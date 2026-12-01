@@ -1,13 +1,41 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { api } from '../lib/api';
 import { useAuth } from './AuthContext';
 import {
   initialAchievements, initialPosts, initialPendingProfiles, initialAlumniList,
   initialBroadcasts, initialEvents, initialAutomationSettings, initialJobs,
-  initialVolunteering, initialInterviews
+  initialVolunteering, initialInterviews,
 } from '../data/seedData';
 
-const DataContext = createContext();
+const DataContext = createContext(null);
+
+const CACHE_KEYS = {
+  achievements: 'ac_achievements',
+  posts: 'ac_posts',
+  pendingProfiles: 'ac_pending_profiles',
+  alumniList: 'ac_alumni_list',
+  broadcasts: 'ac_broadcasts',
+  events: 'ac_events',
+  jobs: 'ac_jobs',
+  volunteering: 'ac_volunteering',
+  interviews: 'ac_interviews',
+  notifications: 'ac_notifications',
+  automationSettings: 'ac_birthday_automation_settings',
+  birthdayLogs: 'ac_birthday_logs',
+  wishedAlumni: 'ac_wished_alumni',
+};
+
+const readCache = (key, fallback, rejectIf) => {
+  try {
+    const saved = localStorage.getItem(key);
+    if (!saved) return fallback;
+    if (rejectIf && rejectIf(saved)) return fallback;
+    const parsed = JSON.parse(saved);
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
 
 // Generate birthday poster text
 const generateBirthdayPoster = (name) => {
@@ -19,127 +47,72 @@ const generateBirthdayPoster = (name) => {
     `🎉 Many happy returns of the day, ${name}! The Alumni Connect family celebrates you today!`,
     `🌟 Happy Birthday, ${name}! May this year bring you closer to your dreams!`,
   ];
-  return wishes[Math.floor(Math.random() * wishes.length)];
+  return wishes[name.length % wishes.length];
 };
 
 export const DataProvider = ({ children }) => {
-  const [achievements, setAchievements] = useState(() => {
-    const saved = localStorage.getItem('ac_achievements');
-    if (saved && saved.includes('Hackathon')) {
-      return initialAchievements;
-    }
-    return saved ? JSON.parse(saved) : initialAchievements;
-  });
-
-  const [posts, setPosts] = useState(() => {
-    const saved = localStorage.getItem('ac_posts');
-    if (saved && saved.includes('Engineering')) {
-      return initialPosts;
-    }
-    return saved ? JSON.parse(saved) : initialPosts;
-  });
-
-  const [pendingProfiles, setPendingProfiles] = useState(() => {
-    const saved = localStorage.getItem('ac_pending_profiles');
-    if (saved && saved.includes('Developer')) {
-      return initialPendingProfiles;
-    }
-    return saved ? JSON.parse(saved) : initialPendingProfiles;
-  });
-
+  const [achievements, setAchievements] = useState(() =>
+    readCache(CACHE_KEYS.achievements, initialAchievements, (s) => s.includes('Hackathon'))
+  );
+  const [posts, setPosts] = useState(() =>
+    readCache(CACHE_KEYS.posts, initialPosts, (s) => s.includes('Engineering'))
+  );
+  const [pendingProfiles, setPendingProfiles] = useState(() =>
+    readCache(CACHE_KEYS.pendingProfiles, initialPendingProfiles, (s) => s.includes('Developer'))
+  );
   const [alumniList, setAlumniList] = useState(() => {
-    const saved = localStorage.getItem('ac_alumni_list');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.length >= 20) {
-          return parsed;
-        }
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    return initialAlumniList;
+    const parsed = readCache(CACHE_KEYS.alumniList, null);
+    return Array.isArray(parsed) && parsed.length >= 20 ? parsed : initialAlumniList;
+  });
+  const [broadcasts, setBroadcasts] = useState(() => readCache(CACHE_KEYS.broadcasts, initialBroadcasts));
+  const [events, setEvents] = useState(() => readCache(CACHE_KEYS.events, initialEvents));
+  const [jobs, setJobs] = useState(() => readCache(CACHE_KEYS.jobs, initialJobs));
+  const [volunteering, setVolunteering] = useState(() => readCache(CACHE_KEYS.volunteering, initialVolunteering));
+  const [interviews, setInterviews] = useState(() => readCache(CACHE_KEYS.interviews, initialInterviews));
+  const [notifications, setNotifications] = useState(() => readCache(CACHE_KEYS.notifications, []));
+  const [automationSettings, setAutomationSettings] = useState(() =>
+    readCache(CACHE_KEYS.automationSettings, initialAutomationSettings)
+  );
+  const [birthdayLogs, setBirthdayLogs] = useState(() => readCache(CACHE_KEYS.birthdayLogs, []));
+  const [wishedAlumni, setWishedAlumni] = useState(() => readCache(CACHE_KEYS.wishedAlumni, {}));
+
+  // Stable map of React state setters (React guarantees setState identities never change)
+  const settersRef = useRef({
+    achievements: setAchievements,
+    posts: setPosts,
+    pendingProfiles: setPendingProfiles,
+    alumniList: setAlumniList,
+    broadcasts: setBroadcasts,
+    events: setEvents,
+    jobs: setJobs,
+    volunteering: setVolunteering,
+    interviews: setInterviews,
+    notifications: setNotifications,
+    automationSettings: setAutomationSettings,
+    birthdayLogs: setBirthdayLogs,
+    wishedAlumni: setWishedAlumni,
   });
 
-  const [broadcasts, setBroadcasts] = useState(() => {
-    const saved = localStorage.getItem('ac_broadcasts');
-    return saved ? JSON.parse(saved) : initialBroadcasts;
-  });
-
-  const [events, setEvents] = useState(() => {
-    const saved = localStorage.getItem('ac_events');
-    return saved ? JSON.parse(saved) : initialEvents;
-  });
-
-  const [jobs, setJobs] = useState(() => {
-    const saved = localStorage.getItem('ac_jobs');
-    return saved ? JSON.parse(saved) : initialJobs;
-  });
-
-  const [volunteering, setVolunteering] = useState(() => {
-    const saved = localStorage.getItem('ac_volunteering');
-    return saved ? JSON.parse(saved) : initialVolunteering;
-  });
-
-  const [interviews, setInterviews] = useState(() => {
-    const saved = localStorage.getItem('ac_interviews');
-    return saved ? JSON.parse(saved) : initialInterviews;
-  });
-
-  const [notifications, setNotifications] = useState(() => {
-    const saved = localStorage.getItem('ac_notifications');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [automationSettings, setAutomationSettings] = useState(() => {
-    const saved = localStorage.getItem('ac_birthday_automation_settings');
-    return saved ? JSON.parse(saved) : initialAutomationSettings;
-  });
-
-  const [birthdayLogs, setBirthdayLogs] = useState(() => {
-    const saved = localStorage.getItem('ac_birthday_logs');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [wishedAlumni, setWishedAlumni] = useState(() => {
-    const saved = localStorage.getItem('ac_wished_alumni');
-    return saved ? JSON.parse(saved) : {};
-  });
-
-  // ── MongoDB sync ──────────────────────────────────────────────
-  // MongoDB (via /api) is the source of truth. localStorage is only an
-  // offline cache so the UI still renders if the API is unreachable.
-  const slices = {
-    achievements, posts, pendingProfiles, alumniList, broadcasts, events, jobs, volunteering, interviews,
-    notifications, automationSettings, birthdayLogs, wishedAlumni
-  };
-  const setters = {
-    achievements: setAchievements, posts: setPosts, pendingProfiles: setPendingProfiles,
-    alumniList: setAlumniList, broadcasts: setBroadcasts, events: setEvents, jobs: setJobs, volunteering: setVolunteering, interviews: setInterviews,
-    notifications: setNotifications, automationSettings: setAutomationSettings,
-    birthdayLogs: setBirthdayLogs, wishedAlumni: setWishedAlumni
-  };
-  const cacheKeys = {
-    achievements: 'ac_achievements', posts: 'ac_posts', pendingProfiles: 'ac_pending_profiles',
-    alumniList: 'ac_alumni_list', broadcasts: 'ac_broadcasts', events: 'ac_events', jobs: 'ac_jobs', volunteering: 'ac_volunteering', interviews: 'ac_interviews',
-    notifications: 'ac_notifications', automationSettings: 'ac_birthday_automation_settings',
-    birthdayLogs: 'ac_birthday_logs', wishedAlumni: 'ac_wished_alumni'
-  };
   const { user } = useAuth();
   const sessionKey = user ? `${user.id}:${user.role}` : null;
   const [dbStatus, setDbStatus] = useState('connecting'); // connecting | online | offline | signed-out
   const lastSynced = useRef({});
+  const lastCached = useRef({});
+  const postsRef = useRef(posts);
+  const pendingProfilesRef = useRef(pendingProfiles);
+  useEffect(() => { postsRef.current = posts; }, [posts]);
+  useEffect(() => { pendingProfilesRef.current = pendingProfiles; }, [pendingProfiles]);
 
   // Replace one collection with the server's copy (after a rejected save,
   // or after an admin action that changed it on the server)
-  const reloadCollection = (key) => api.get(`/api/data/${key}`)
+  const reloadCollection = useCallback((key) => api.get(`/api/data/${key}`)
     .then((value) => {
-      if (value === undefined || value === null || !setters[key]) return;
+      const setter = settersRef.current[key];
+      if (value === undefined || value === null || !setter) return;
       lastSynced.current[key] = JSON.stringify(value);
-      setters[key](value);
+      setter(value);
     })
-    .catch((err) => console.warn(`Could not reload ${key}:`, err.message));
+    .catch((err) => console.warn(`Could not reload ${key}:`, err.message)), []);
 
   // Load from MongoDB whenever a user signs in (the API only serves signed-in
   // users, and returns what that user's role may see)
@@ -147,11 +120,12 @@ export const DataProvider = ({ children }) => {
     let cancelled = false;
     lastSynced.current = {};
     if (!sessionKey) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDbStatus('signed-out');
       // Pending profiles are other people's applications (admin-only): don't
       // leave them in this browser after the session ends
       setPendingProfiles([]);
-      localStorage.removeItem(cacheKeys.pendingProfiles);
+      localStorage.removeItem(CACHE_KEYS.pendingProfiles);
       return undefined;
     }
     setDbStatus('connecting');
@@ -159,9 +133,10 @@ export const DataProvider = ({ children }) => {
       .then((data) => {
         if (cancelled) return;
         Object.entries(data).forEach(([key, value]) => {
-          if (setters[key] && value !== undefined && value !== null) {
+          const setter = settersRef.current[key];
+          if (setter && value !== undefined && value !== null) {
             lastSynced.current[key] = JSON.stringify(value);
-            setters[key](value);
+            setter(value);
           }
         });
         setDbStatus('online');
@@ -171,15 +146,52 @@ export const DataProvider = ({ children }) => {
         if (!cancelled) setDbStatus('offline');
       });
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionKey]);
 
-  // Write changed slices back to MongoDB (debounced) and to the local cache
-  const serialized = Object.fromEntries(Object.entries(slices).map(([k, v]) => [k, JSON.stringify(v)]));
-  const serializedKey = Object.values(serialized).join('\n');
+  // Memoize serialization per slice so changing one collection doesn't re-stringify all 13
+  const sAchievements = useMemo(() => JSON.stringify(achievements), [achievements]);
+  const sPosts = useMemo(() => JSON.stringify(posts), [posts]);
+  const sPendingProfiles = useMemo(() => JSON.stringify(pendingProfiles), [pendingProfiles]);
+  const sAlumniList = useMemo(() => JSON.stringify(alumniList), [alumniList]);
+  const sBroadcasts = useMemo(() => JSON.stringify(broadcasts), [broadcasts]);
+  const sEvents = useMemo(() => JSON.stringify(events), [events]);
+  const sJobs = useMemo(() => JSON.stringify(jobs), [jobs]);
+  const sVolunteering = useMemo(() => JSON.stringify(volunteering), [volunteering]);
+  const sInterviews = useMemo(() => JSON.stringify(interviews), [interviews]);
+  const sNotifications = useMemo(() => JSON.stringify(notifications), [notifications]);
+  const sAutomationSettings = useMemo(() => JSON.stringify(automationSettings), [automationSettings]);
+  const sBirthdayLogs = useMemo(() => JSON.stringify(birthdayLogs), [birthdayLogs]);
+  const sWishedAlumni = useMemo(() => JSON.stringify(wishedAlumni), [wishedAlumni]);
+
+  const serialized = useMemo(() => ({
+    achievements: sAchievements,
+    posts: sPosts,
+    pendingProfiles: sPendingProfiles,
+    alumniList: sAlumniList,
+    broadcasts: sBroadcasts,
+    events: sEvents,
+    jobs: sJobs,
+    volunteering: sVolunteering,
+    interviews: sInterviews,
+    notifications: sNotifications,
+    automationSettings: sAutomationSettings,
+    birthdayLogs: sBirthdayLogs,
+    wishedAlumni: sWishedAlumni,
+  }), [
+    sAchievements, sPosts, sPendingProfiles, sAlumniList, sBroadcasts, sEvents,
+    sJobs, sVolunteering, sInterviews, sNotifications, sAutomationSettings,
+    sBirthdayLogs, sWishedAlumni,
+  ]);
+
+  // Write only changed slices to localStorage and (debounced) back to MongoDB
   useEffect(() => {
-    Object.entries(serialized).forEach(([k, json]) => localStorage.setItem(cacheKeys[k], json));
-    if (dbStatus !== 'online') return;
+    Object.entries(serialized).forEach(([k, json]) => {
+      if (lastCached.current[k] !== json) {
+        lastCached.current[k] = json;
+        try { localStorage.setItem(CACHE_KEYS[k], json); } catch { /* quota */ }
+      }
+    });
+    if (dbStatus !== 'online') return undefined;
     const timer = setTimeout(() => {
       Object.entries(serialized).forEach(([key, json]) => {
         if (lastSynced.current[key] === json) return;
@@ -193,271 +205,268 @@ export const DataProvider = ({ children }) => {
       });
     }, 400);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serializedKey, dbStatus]);
+  }, [serialized, dbStatus, reloadCollection]);
 
   // Jobs & referrals
-  const addJob = (job) => {
+  const addJob = useCallback((job) => {
     const newJob = { ...job, id: `job_${Date.now()}`, postedAt: new Date().toISOString(), requests: [] };
-    setJobs(prev => [newJob, ...prev]);
+    setJobs((prev) => [newJob, ...prev]);
     return newJob;
-  };
-  const removeJob = (id) => setJobs(prev => prev.filter(j => j.id !== id));
-  const requestReferral = (jobId, request) => {
-    setJobs(prev => prev.map(j => j.id === jobId
-      ? { ...j, requests: [...(j.requests || []).filter(r => r.userId !== request.userId), { ...request, status: 'pending', at: new Date().toISOString() }] }
-      : j));
-  };
-  const withdrawReferral = (jobId, userId) => {
-    setJobs(prev => prev.map(j => j.id === jobId
-      ? { ...j, requests: (j.requests || []).filter(r => r.userId !== userId) }
-      : j));
-  };
-  const setReferralStatus = (jobId, userId, status) => {
-    setJobs(prev => prev.map(j => j.id === jobId
-      ? { ...j, requests: (j.requests || []).map(r => r.userId === userId ? { ...r, status } : r) }
-      : j));
-  };
+  }, []);
+  const removeJob = useCallback((id) => setJobs((prev) => prev.filter((j) => j.id !== id)), []);
+  const requestReferral = useCallback((jobId, request) => {
+    setJobs((prev) => prev.map((j) => (j.id === jobId
+      ? { ...j, requests: [...(j.requests || []).filter((r) => r.userId !== request.userId), { ...request, status: 'pending', at: new Date().toISOString() }] }
+      : j)));
+  }, []);
+  const withdrawReferral = useCallback((jobId, userId) => {
+    setJobs((prev) => prev.map((j) => (j.id === jobId
+      ? { ...j, requests: (j.requests || []).filter((r) => r.userId !== userId) }
+      : j)));
+  }, []);
+  const setReferralStatus = useCallback((jobId, userId, status) => {
+    setJobs((prev) => prev.map((j) => (j.id === jobId
+      ? { ...j, requests: (j.requests || []).map((r) => (r.userId === userId ? { ...r, status } : r)) }
+      : j)));
+  }, []);
 
   // Volunteering requests (faculty post, alumni sign up)
-  const addVolunteerRequest = (req) => {
+  const addVolunteerRequest = useCallback((req) => {
     const item = { ...req, id: `vol_${Date.now()}`, postedAt: new Date().toISOString(), signups: [] };
-    setVolunteering(prev => [item, ...prev]);
+    setVolunteering((prev) => [item, ...prev]);
     return item;
-  };
-  const removeVolunteerRequest = (id) => setVolunteering(prev => prev.filter(v => v.id !== id));
-  const signUpToVolunteer = (id, entry) => setVolunteering(prev => prev.map(v => v.id === id
-    ? { ...v, signups: [...(v.signups || []).filter(x => x.userId !== entry.userId), { ...entry, status: 'pending', at: new Date().toISOString() }] }
-    : v));
-  const withdrawVolunteer = (id, userId) => setVolunteering(prev => prev.map(v => v.id === id
-    ? { ...v, signups: (v.signups || []).filter(x => x.userId !== userId) } : v));
-  const setVolunteerStatus = (id, userId, status) => setVolunteering(prev => prev.map(v => v.id === id
-    ? { ...v, signups: (v.signups || []).map(x => x.userId === userId ? { ...x, status } : x) } : v));
+  }, []);
+  const removeVolunteerRequest = useCallback((id) => setVolunteering((prev) => prev.filter((v) => v.id !== id)), []);
+  const signUpToVolunteer = useCallback((id, entry) => setVolunteering((prev) => prev.map((v) => (v.id === id
+    ? { ...v, signups: [...(v.signups || []).filter((x) => x.userId !== entry.userId), { ...entry, status: 'pending', at: new Date().toISOString() }] }
+    : v))), []);
+  const withdrawVolunteer = useCallback((id, userId) => setVolunteering((prev) => prev.map((v) => (v.id === id
+    ? { ...v, signups: (v.signups || []).filter((x) => x.userId !== userId) } : v))), []);
+  const setVolunteerStatus = useCallback((id, userId, status) => setVolunteering((prev) => prev.map((v) => (v.id === id
+    ? { ...v, signups: (v.signups || []).map((x) => (x.userId === userId ? { ...x, status } : x)) } : v))), []);
 
   // Interview experiences (alumni write, everyone reads)
-  const addInterview = (item) => {
+  const addInterview = useCallback((item) => {
     const entry = { ...item, id: `int_${Date.now()}`, createdAt: new Date().toISOString(), helpful: [] };
-    setInterviews(prev => [entry, ...prev]);
+    setInterviews((prev) => [entry, ...prev]);
     return entry;
-  };
-  const removeInterview = (id) => setInterviews(prev => prev.filter(i => i.id !== id));
-  const toggleHelpful = (id, uid) => setInterviews(prev => prev.map(i => i.id === id
-    ? { ...i, helpful: (i.helpful || []).includes(uid) ? i.helpful.filter(x => x !== uid) : [...(i.helpful || []), uid] }
-    : i));
+  }, []);
+  const removeInterview = useCallback((id) => setInterviews((prev) => prev.filter((i) => i.id !== id)), []);
+  const toggleHelpful = useCallback((id, uid) => setInterviews((prev) => prev.map((i) => (i.id === id
+    ? { ...i, helpful: (i.helpful || []).includes(uid) ? i.helpful.filter((x) => x !== uid) : [...(i.helpful || []), uid] }
+    : i))), []);
 
   // Achievement CRUD
-  const addAchievement = (ach) => {
+  const addAchievement = useCallback((ach) => {
     const newAch = { ...ach, id: `ach_${Date.now()}`, createdAt: new Date().toISOString() };
-    setAchievements(prev => [newAch, ...prev]);
+    setAchievements((prev) => [newAch, ...prev]);
     return newAch;
-  };
-  const removeAchievement = (id) => setAchievements(prev => prev.filter(a => a.id !== id));
+  }, []);
+  const removeAchievement = useCallback((id) => setAchievements((prev) => prev.filter((a) => a.id !== id)), []);
+
+  // Notifications
+  const addNotification = useCallback((notif) => {
+    const newNotif = { ...notif, id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, createdAt: new Date().toISOString(), read: false };
+    setNotifications((prev) => [newNotif, ...prev]);
+  }, []);
 
   // Post CRUD
-  const addPost = (post) => {
+  const addPost = useCallback((post) => {
     const newPost = { ...post, id: `post_${Date.now()}`, status: 'pending', createdAt: new Date().toISOString() };
-    setPosts(prev => [newPost, ...prev]);
+    setPosts((prev) => [newPost, ...prev]);
     return newPost;
-  };
-  const approvePost = (id) => {
-    setPosts(prev => prev.map(p => {
-      if (p.id === id) {
-        // If it is an achievement, mirror it to the public Achievements database
-        if (p.isAchievement) {
-          addAchievement({
-            title: p.title,
-            description: `${p.authorName} (Batch ${p.authorBatch}): ${p.content}`,
-            category: p.category || 'General',
-            date: new Date().toISOString().split('T')[0],
-            postedBy: p.authorName
-          });
-        }
-        return { ...p, status: 'approved', approvedAt: new Date().toISOString() };
-      }
-      return p;
-    }));
-  };
-  const rejectPost = (id) => {
-    setPosts(prev => prev.map(p => p.id === id ? { ...p, status: 'rejected' } : p));
-  };
+  }, []);
+  const approvePost = useCallback((id) => {
+    const target = postsRef.current.find((p) => p.id === id);
+    if (target?.isAchievement) {
+      addAchievement({
+        title: target.title,
+        description: `${target.authorName} (Batch ${target.authorBatch}): ${target.content}`,
+        category: target.category || 'General',
+        date: new Date().toISOString().split('T')[0],
+        postedBy: target.authorName,
+      });
+    }
+    setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, status: 'approved', approvedAt: new Date().toISOString() } : p)));
+  }, [addAchievement]);
+  const rejectPost = useCallback((id) => {
+    setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, status: 'rejected' } : p)));
+  }, []);
 
   // Profile approval
   // Passwords never live in client state: the server hashes them into the
   // users collection and stores the profile (without password) in MongoDB.
-  const submitProfile = async (profile) => {
+  const submitProfile = useCallback(async (profile) => {
     const { password, ...rest } = profile;
     const newProfile = { ...rest, id: `pp_${Date.now()}`, status: rest.status || 'pending', submittedAt: new Date().toISOString() };
     let saved = newProfile;
     if (password) {
-      // New alumni access request: creates the (pending) account on the server
       saved = await api.post('/api/auth/register', { profile: newProfile, password });
     } else if (user) {
-      // Signed-in user (e.g. student completing their profile)
       try {
         saved = await api.post('/api/auth/profile', { profile: newProfile });
       } catch (err) {
         console.error('Failed to save profile to MongoDB:', err.message);
       }
     }
-    // Server already stored it: mark as synced so it isn't written twice
-    const next = [saved, ...pendingProfiles];
-    lastSynced.current.pendingProfiles = JSON.stringify(next);
-    setPendingProfiles(next);
+    setPendingProfiles((prev) => {
+      const next = [saved, ...prev];
+      lastSynced.current.pendingProfiles = JSON.stringify(next);
+      return next;
+    });
     return saved;
-  };
-  const approveProfile = (id) => {
-    const profile = pendingProfiles.find(p => p.id === id);
+  }, [user]);
+
+  const approveProfile = useCallback((id) => {
+    const profile = pendingProfilesRef.current.find((p) => p.id === id);
     if (profile) {
-      setPendingProfiles(prev => prev.map(p => p.id === id ? { ...p, status: 'approved' } : p));
-      setAlumniList(prev => [...prev, { ...profile, status: 'approved', approvedAt: new Date().toISOString() }]);
+      setPendingProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, status: 'approved' } : p)));
+      setAlumniList((list) => (list.some((a) => a.id === profile.id)
+        ? list
+        : [...list, { ...profile, status: 'approved', approvedAt: new Date().toISOString() }]));
     }
-  };
-  const rejectProfile = (id) => {
-    setPendingProfiles(prev => prev.map(p => p.id === id ? { ...p, status: 'rejected' } : p));
-  };
+  }, []);
+  const rejectProfile = useCallback((id) => {
+    setPendingProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, status: 'rejected' } : p)));
+  }, []);
 
   // Events
-  const registerForEvent = (eventId, userId, userName) => {
-    setEvents(prev => prev.map(e => {
-      if (e.id === eventId) {
-        return { ...e, registrations: [...e.registrations, { userId, userName, registeredAt: new Date().toISOString(), paymentStatus: 'completed' }] };
-      }
-      return e;
-    }));
-  };
-
-  const unregisterFromEvent = (eventId, userId) => {
-    setEvents(prev => prev.map(e => {
-      if (e.id === eventId) {
-        return { ...e, registrations: e.registrations.filter(r => r.userId !== userId) };
-      }
-      return e;
-    }));
-  };
+  const registerForEvent = useCallback((eventId, userId, userName) => {
+    setEvents((prev) => prev.map((e) => (e.id === eventId
+      ? { ...e, registrations: [...(e.registrations || []), { userId, userName, registeredAt: new Date().toISOString(), paymentStatus: 'completed' }] }
+      : e)));
+  }, []);
+  const unregisterFromEvent = useCallback((eventId, userId) => {
+    setEvents((prev) => prev.map((e) => (e.id === eventId
+      ? { ...e, registrations: (e.registrations || []).filter((r) => r.userId !== userId) }
+      : e)));
+  }, []);
 
   // Broadcasts
-  const addBroadcast = (bc) => {
+  const addBroadcast = useCallback((bc) => {
     const newBc = { ...bc, id: `bc_${Date.now()}`, createdAt: new Date().toISOString() };
-    setBroadcasts(prev => [newBc, ...prev]);
+    setBroadcasts((prev) => [newBc, ...prev]);
     addNotification({ type: 'broadcast', title: bc.title, message: bc.message });
     return newBc;
-  };
-
-  // Notifications
-  const addNotification = (notif) => {
-    const newNotif = { ...notif, id: `notif_${Date.now()}`, createdAt: new Date().toISOString(), read: false };
-    setNotifications(prev => [newNotif, ...prev]);
-  };
+  }, [addNotification]);
 
   // Birthday helpers
-  const getTodayBirthdays = () => {
+  const getTodayBirthdays = useCallback(() => {
     const today = new Date();
     const month = String(today.getMonth() + 1).padStart(2, '0');
     const day = String(today.getDate()).padStart(2, '0');
-    return alumniList.filter(a => {
-      if (!a.dob) return false;
-      const dobParts = a.dob.split('-');
-      return dobParts[1] === month && dobParts[2] === day;
-    }).map(a => ({
-      ...a,
-      birthdayMessage: generateBirthdayPoster(a.name)
-    }));
-  };
+    return alumniList
+      .filter((a) => {
+        if (!a.dob) return false;
+        const dobParts = a.dob.split('-');
+        return dobParts[1] === month && dobParts[2] === day;
+      })
+      .map((a) => ({ ...a, birthdayMessage: generateBirthdayPoster(a.name) }));
+  }, [alumniList]);
 
   // Birthday wishes automation trigger
   useEffect(() => {
-    if (!automationSettings.enabled) return;
+    if (!automationSettings.enabled || !sessionKey) return;
 
-    const today = new Date();
-    const dateKey = today.toISOString().split('T')[0];
+    const dateKey = new Date().toISOString().split('T')[0];
     const todayBirthdaysList = getTodayBirthdays();
-
     if (todayBirthdaysList.length === 0) return;
 
-    setWishedAlumni(prevWished => {
-      const alreadyWishedList = prevWished[dateKey] || [];
-      const newWishes = todayBirthdaysList.filter(a => !alreadyWishedList.includes(a.id));
+    const alreadyWishedList = wishedAlumni[dateKey] || [];
+    const newWishes = todayBirthdaysList.filter((a) => !alreadyWishedList.includes(a.id));
+    if (newWishes.length === 0) return;
 
-      if (newWishes.length === 0) return prevWished;
+    const newLogs = [];
+    const updatedWishedList = [...alreadyWishedList];
 
-      const newLogs = [];
-      const updatedWishedList = [...alreadyWishedList];
+    newWishes.forEach((alumnus) => {
+      const replacePlaceholders = (text = '') => text
+        .replace(/{name}/g, alumnus.name)
+        .replace(/{profession}/g, alumnus.profession || 'Alumnus')
+        .replace(/{company}/g, alumnus.company || 'N/A')
+        .replace(/{batch}/g, alumnus.batch || 'N/A');
 
-      newWishes.forEach(alumnus => {
-        const replacePlaceholders = (text) => {
-          return text
-            .replace(/{name}/g, alumnus.name)
-            .replace(/{profession}/g, alumnus.profession || 'Alumnus')
-            .replace(/{company}/g, alumnus.company || 'N/A')
-            .replace(/{batch}/g, alumnus.batch || 'N/A');
-        };
+      const sentChannels = [];
+      if (automationSettings.sendEmail) sentChannels.push('Email');
+      if (automationSettings.sendWhatsapp) sentChannels.push('WhatsApp');
 
-        const emailSubject = replacePlaceholders(automationSettings.emailSubject);
-        const emailBody = replacePlaceholders(automationSettings.emailBody);
-        const whatsappText = replacePlaceholders(automationSettings.whatsappTemplate);
-
-        const sentChannels = [];
-        if (automationSettings.sendEmail) sentChannels.push('Email');
-        if (automationSettings.sendWhatsapp) sentChannels.push('WhatsApp');
-
-        newLogs.push({
-          id: `blog_${Date.now()}_${alumnus.id}`,
-          date: dateKey,
-          timestamp: new Date().toISOString(),
-          alumniId: alumnus.id,
-          alumniName: alumnus.name,
-          channels: sentChannels,
-          emailSubject,
-          emailBody,
-          whatsappText
-        });
-
-        updatedWishedList.push(alumnus.id);
+      newLogs.push({
+        id: `blog_${Date.now()}_${alumnus.id}`,
+        date: dateKey,
+        timestamp: new Date().toISOString(),
+        alumniId: alumnus.id,
+        alumniName: alumnus.name,
+        channels: sentChannels,
+        emailSubject: replacePlaceholders(automationSettings.emailSubject),
+        emailBody: replacePlaceholders(automationSettings.emailBody),
+        whatsappText: replacePlaceholders(automationSettings.whatsappTemplate),
       });
-
-      // Update logs state
-      setBirthdayLogs(prevLogs => [...newLogs, ...prevLogs]);
-
-      // Add notifications
-      newLogs.forEach(log => {
-        addNotification({
-          type: 'birthday_auto',
-          title: `🎂 Birthday Auto-Wished`,
-          message: `Sent automatic birthday wishes to ${log.alumniName} via ${log.channels.join(' & ')}.`
-        });
-      });
-
-      return {
-        ...prevWished,
-        [dateKey]: updatedWishedList
-      };
+      updatedWishedList.push(alumnus.id);
     });
-  }, [alumniList, automationSettings.enabled, automationSettings.sendEmail, automationSettings.sendWhatsapp, automationSettings.emailSubject, automationSettings.emailBody, automationSettings.whatsappTemplate]);
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setWishedAlumni((prev) => ({ ...prev, [dateKey]: updatedWishedList }));
+    setBirthdayLogs((prevLogs) => [...newLogs, ...prevLogs]);
+    newLogs.forEach((log) => {
+      addNotification({
+        type: 'birthday_auto',
+        title: '🎂 Birthday Auto-Wished',
+        message: `Sent automatic birthday wishes to ${log.alumniName} via ${log.channels.join(' & ')}.`,
+      });
+    });
+  }, [
+    sessionKey,
+    wishedAlumni,
+    getTodayBirthdays,
+    addNotification,
+    automationSettings.enabled,
+    automationSettings.sendEmail,
+    automationSettings.sendWhatsapp,
+    automationSettings.emailSubject,
+    automationSettings.emailBody,
+    automationSettings.whatsappTemplate,
+  ]);
+
+  const value = useMemo(() => ({
+    achievements, addAchievement, removeAchievement,
+    posts, addPost, approvePost, rejectPost,
+    pendingProfiles, submitProfile, approveProfile, rejectProfile,
+    alumniList, setAlumniList,
+    broadcasts, addBroadcast,
+    events, registerForEvent, unregisterFromEvent,
+    reloadCollection,
+    jobs, addJob, removeJob, requestReferral, withdrawReferral, setReferralStatus,
+    volunteering, addVolunteerRequest, removeVolunteerRequest, signUpToVolunteer, withdrawVolunteer, setVolunteerStatus,
+    interviews, addInterview, removeInterview, toggleHelpful,
+    notifications, addNotification, setNotifications,
+    getTodayBirthdays,
+    automationSettings, setAutomationSettings,
+    birthdayLogs, setBirthdayLogs,
+    wishedAlumni,
+    dbStatus,
+  }), [
+    achievements, addAchievement, removeAchievement,
+    posts, addPost, approvePost, rejectPost,
+    pendingProfiles, submitProfile, approveProfile, rejectProfile,
+    alumniList, broadcasts, addBroadcast,
+    events, registerForEvent, unregisterFromEvent,
+    reloadCollection,
+    jobs, addJob, removeJob, requestReferral, withdrawReferral, setReferralStatus,
+    volunteering, addVolunteerRequest, removeVolunteerRequest, signUpToVolunteer, withdrawVolunteer, setVolunteerStatus,
+    interviews, addInterview, removeInterview, toggleHelpful,
+    notifications, addNotification,
+    getTodayBirthdays,
+    automationSettings, birthdayLogs, wishedAlumni, dbStatus,
+  ]);
 
   return (
-    <DataContext.Provider value={{
-      achievements, addAchievement, removeAchievement,
-      posts, addPost, approvePost, rejectPost,
-      pendingProfiles, submitProfile, approveProfile, rejectProfile,
-      alumniList, setAlumniList,
-      broadcasts, addBroadcast,
-      events, registerForEvent, unregisterFromEvent,
-      reloadCollection,
-      jobs, addJob, removeJob, requestReferral, withdrawReferral, setReferralStatus,
-      volunteering, addVolunteerRequest, removeVolunteerRequest, signUpToVolunteer, withdrawVolunteer, setVolunteerStatus,
-      interviews, addInterview, removeInterview, toggleHelpful,
-      notifications, addNotification, setNotifications,
-      getTodayBirthdays,
-      automationSettings, setAutomationSettings,
-      birthdayLogs, setBirthdayLogs,
-      wishedAlumni,
-      dbStatus
-    }}>
+    <DataContext.Provider value={value}>
       {children}
     </DataContext.Provider>
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useData = () => {
   const context = useContext(DataContext);
   if (!context) {

@@ -46,36 +46,52 @@ export const SocialProvider = ({ children }) => {
     return () => { alive.current = false; clearInterval(t); };
   }, [uid, refresh]);
 
-  const sendMessage = async (to, text) => {
+  const sendMessage = useCallback(async (to, text) => {
     const msg = await api.post('/api/social/messages', { to, text });
     setMessages((prev) => [...prev, msg]);
     return msg;
-  };
+  }, []);
 
-  const markConversationRead = async (withUid) => {
-    if (!messages.some((m) => m.from === withUid && m.to === uid && !m.read)) return;
-    setMessages((prev) => prev.map((m) => (m.from === withUid && m.to === uid ? { ...m, read: true } : m)));
-    await api.post('/api/social/messages/read', { with: withUid }).catch(() => {});
-  };
+  const markConversationRead = useCallback(async (withUid) => {
+    let changed = false;
+    setMessages((prev) => prev.map((m) => {
+      if (m.from === withUid && m.to === uid && !m.read) {
+        changed = true;
+        return { ...m, read: true };
+      }
+      return m;
+    }));
+    if (changed) {
+      await api.post('/api/social/messages/read', { with: withUid }).catch(() => {});
+    }
+  }, [uid]);
 
-  const markAlertsRead = async () => {
-    if (!alerts.some((a) => !a.read)) return;
-    setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
-    await api.post('/api/social/alerts/read', {}).catch(() => {});
-  };
+  const markAlertsRead = useCallback(async () => {
+    let changed = false;
+    setAlerts((prev) => prev.map((a) => {
+      if (!a.read) {
+        changed = true;
+        return { ...a, read: true };
+      }
+      return a;
+    }));
+    if (changed) {
+      await api.post('/api/social/alerts/read', {}).catch(() => {});
+    }
+  }, []);
 
-  const bookSession = async (body) => {
+  const bookSession = useCallback(async (body) => {
     const s = await api.post('/api/social/sessions', body);
     setSessions((prev) => [...prev, s].sort((a, b) => new Date(a.slot) - new Date(b.slot)));
     return s;
-  };
+  }, []);
 
-  const updateSession = async (id, status) => {
+  const updateSession = useCallback(async (id, status) => {
     const s = await api.patch(`/api/social/sessions/${id}`, { status });
     setSessions((prev) => prev.map((x) => (x.id === id ? s : x)));
-    api.get('/api/social/sessions/stats').then(setSessionStats).catch(() => {});
+    api.get('/api/social/sessions/stats').then((st) => alive.current && setSessionStats(st)).catch(() => {});
     return s;
-  };
+  }, []);
 
   // Conversations, newest first: { with, name, last, unread }
   const conversations = useMemo(() => {
@@ -91,15 +107,23 @@ export const SocialProvider = ({ children }) => {
     return [...byPerson.values()].sort((a, b) => new Date(b.last.createdAt) - new Date(a.last.createdAt));
   }, [messages, uid]);
 
-  const unreadMessages = conversations.reduce((n, c) => n + c.unread, 0);
-  const unreadAlerts = alerts.filter((a) => !a.read).length;
-  const personById = useCallback((id) => people.find((p) => p.uid === String(id)), [people]);
+  const unreadMessages = useMemo(() => conversations.reduce((n, c) => n + c.unread, 0), [conversations]);
+  const unreadAlerts = useMemo(() => alerts.filter((a) => !a.read).length, [alerts]);
+
+  // O(1) directory lookup map
+  const peopleMap = useMemo(() => new Map(people.map((p) => [String(p.uid), p])), [people]);
+  const personById = useCallback((id) => peopleMap.get(String(id)), [peopleMap]);
+
+  const value = useMemo(() => ({
+    people, personById, messages, conversations, unreadMessages, sendMessage, markConversationRead,
+    alerts, unreadAlerts, markAlertsRead, sessions, sessionStats, bookSession, updateSession, refresh,
+  }), [
+    people, personById, messages, conversations, unreadMessages, sendMessage, markConversationRead,
+    alerts, unreadAlerts, markAlertsRead, sessions, sessionStats, bookSession, updateSession, refresh,
+  ]);
 
   return (
-    <SocialContext.Provider value={{
-      people, personById, messages, conversations, unreadMessages, sendMessage, markConversationRead,
-      alerts, unreadAlerts, markAlertsRead, sessions, sessionStats, bookSession, updateSession, refresh,
-    }}>
+    <SocialContext.Provider value={value}>
       {children}
     </SocialContext.Provider>
   );

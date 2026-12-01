@@ -16,10 +16,10 @@ services:
       # Skip the ~100 MB local test database download during the build
       - key: MONGOMS_DISABLE_POSTINSTALL
         value: "1"
-      # MongoDB Atlas connection string, e.g. mongodb+srv://user:pass@cluster.xxxx.mongodb.net/overall360
+      # MongoDB Atlas connection string, e.g. mongodb+srv://<user>:<password>@<cluster>.mongodb.net/overall360?retryWrites=true&w=majority
       - key: MONGODB_URI
         sync: false
-      # Password for the demo sign-in accounts created on first start
+      # Password for the demo sign-in accounts created on first start (secret — set in Render dashboard)
       - key: SEED_DEMO_PASSWORD
         sync: false
       # Signs sign-in tokens; Render generates a strong random value

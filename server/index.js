@@ -34,8 +34,13 @@ app.use('/api', (_req, res) => res.status(404).json({ message: 'Not found' }));
 // returns index.html so in-app links still work on refresh.
 const distDir = fileURLToPath(new URL('../dist', import.meta.url));
 if (fs.existsSync(path.join(distDir, 'index.html'))) {
+  // Hashed Vite bundles can be cached aggressively; HTML shell stays fresh
+  app.use('/assets', express.static(path.join(distDir, 'assets'), { maxAge: '1y', immutable: true }));
   app.use(express.static(distDir, { index: false, maxAge: '1h' }));
-  app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
+  app.get(/^(?!\/api\/).*/, (_req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
   console.log('[web] Serving the built website from dist/');
 }
 

@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { User, Mail, GraduationCap, Briefcase, Send, CheckCircle, Hash, Calendar, BookOpen, Phone, Lock } from 'lucide-react';
+import { User, Mail, GraduationCap, Briefcase, Send, CheckCircle, Calendar, BookOpen, Phone, Lock } from 'lucide-react';
 import { useData } from '../context/DataContext';
 
 const Registration = () => {
   const { submitProfile } = useData();
+  const navigate = useNavigate();
   const [submitted, setSubmitted] = useState(false);
   const [form, setForm] = useState({
     name: '',
@@ -113,7 +115,7 @@ const Registration = () => {
             </div>
           </div>
 
-          <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => window.location.href = '/'}>
+          <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={() => navigate('/')}>
             Back to Portals
           </button>
         </motion.div>

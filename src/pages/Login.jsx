@@ -1,21 +1,59 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Mail, Lock, Eye, EyeOff, ArrowRight, XCircle, Info } from 'lucide-react';
+import {
+  Mail, Lock, Eye, EyeOff, ArrowRight, XCircle, Info,
+  Zap, GraduationCap, Landmark, Shield, ShieldCheck,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { homeFor } from '../lib/roles';
 import BrandLogo from '../components/BrandLogo';
 import './Login.css';
 
+const QUICK_ROLES = [
+  {
+    role: 'alumni',
+    label: 'Alumni',
+    email: 'priya@goldman.com',
+    icon: Landmark,
+    tone: 'alumni',
+  },
+  {
+    role: 'student',
+    label: 'Student',
+    email: 'student@startsmart.edu',
+    icon: GraduationCap,
+    tone: 'student',
+  },
+  {
+    role: 'admin',
+    label: 'Admin',
+    email: 'admin@startsmart.edu',
+    icon: Shield,
+    tone: 'admin',
+  },
+  {
+    role: 'superadmin',
+    label: 'Super Admin',
+    email: 'superadmin@startsmart.edu',
+    icon: ShieldCheck,
+    tone: 'superadmin',
+  },
+];
+
 const Logo = () => (
   <span className="o360-logo-wrap">
-    <BrandLogo width={200} />
+    <BrandLogo width={226} />
   </span>
 );
 
-const friendlyError = (err) =>
-  err.status ? err.message : 'Can’t reach the campus server. Check that the API is running and try again.';
+const friendlyError = (err) => {
+  if (!err.status || [502, 503, 504].includes(err.status)) {
+    return 'Can’t reach the backend API server (502). Start the server with `npm run server` or `npm run dev:all`, or wait a moment if Render is waking up.';
+  }
+  return err.message;
+};
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -23,26 +61,50 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null); // { tone: 'error' | 'info', text }
   const [busy, setBusy] = useState(false);
+  const [quickRole, setQuickRole] = useState(null);
 
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const handleSignIn = async (e) => {
-    e.preventDefault();
+  const performSignIn = async (identifier, pw, roleKey = null) => {
     setError(null);
-    if (!email.trim() || !password) {
-      setError({ tone: 'error', text: 'Enter your email and password.' });
-      return;
-    }
     setBusy(true);
+    setQuickRole(roleKey);
     try {
       // The server identifies the role from the account (RBAC) and returns a session token
-      const { user, token } = await api.post('/api/auth/login', { identifier: email.trim(), password });
+      const { user, token } = await api.post('/api/auth/login', { identifier: identifier.trim(), password: pw });
       login(user, token);
       navigate(homeFor(user), { replace: true });
     } catch (err) {
       setError({ tone: err.code === 'pending' ? 'info' : 'error', text: friendlyError(err) });
       setBusy(false);
+      setQuickRole(null);
+    }
+  };
+
+  const handleSignIn = async (e) => {
+    e.preventDefault();
+    if (!email.trim() || !password) {
+      setError({ tone: 'error', text: 'Enter your email and password.' });
+      return;
+    }
+    await performSignIn(email, password);
+  };
+
+  const handleQuickLogin = async (acct) => {
+    if (busy) return;
+    setError(null);
+    setBusy(true);
+    setQuickRole(acct.role);
+    setEmail(acct.email);
+    try {
+      const { user, token } = await api.post('/api/auth/quick-login', { role: acct.role });
+      login(user, token);
+      navigate(homeFor(user), { replace: true });
+    } catch (err) {
+      setError({ tone: err.code === 'pending' ? 'info' : 'error', text: friendlyError(err) });
+      setBusy(false);
+      setQuickRole(null);
     }
   };
 
@@ -50,14 +112,16 @@ const Login = () => {
     <div className="o360-page">
       <Logo />
 
-      <motion.main
-        className="o360-card"
-        initial={{ opacity: 0, y: 14 }}
+      <motion.div
+        className="o360-card-wrap"
+        initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+        transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
       >
+        <main className="o360-card">
         <header className="o360-head">
           <h1>Sign in to Alumni Portal</h1>
+          <p>Connect with your alumni community, events, and careers</p>
         </header>
 
         {error && (
@@ -69,9 +133,9 @@ const Login = () => {
 
         <form className="o360-form" onSubmit={handleSignIn} noValidate>
           <div>
-            <label className="o360-label" htmlFor="o360-email">Email</label>
+            <label className="o360-label" htmlFor="o360-email">Email Address</label>
             <div className="o360-input">
-              <Mail className="o360-input-icon" strokeWidth={1.75} aria-hidden="true" />
+              <Mail className="o360-input-icon" strokeWidth={1.85} aria-hidden="true" />
               <input
                 id="o360-email"
                 type="email"
@@ -89,7 +153,7 @@ const Login = () => {
           <div>
             <label className="o360-label" htmlFor="o360-pw">Password</label>
             <div className="o360-input">
-              <Lock className="o360-input-icon" strokeWidth={1.75} aria-hidden="true" />
+              <Lock className="o360-input-icon" strokeWidth={1.85} aria-hidden="true" />
               <input
                 id="o360-pw"
                 className="has-toggle"
@@ -106,20 +170,52 @@ const Login = () => {
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 aria-pressed={showPassword}
               >
-                {showPassword ? <EyeOff size={18} strokeWidth={1.75} /> : <Eye size={18} strokeWidth={1.75} />}
+                {showPassword ? <EyeOff size={18} strokeWidth={1.85} /> : <Eye size={18} strokeWidth={1.85} />}
               </button>
             </div>
           </div>
 
           <button type="submit" className="o360-primary" disabled={busy}>
-            {busy ? (
+            {busy && !quickRole ? (
               <><span className="o360-spinner" aria-hidden="true" /> Signing in…</>
             ) : (
               <>Sign In to Campus Workspace <ArrowRight size={17} strokeWidth={2.25} /></>
             )}
           </button>
         </form>
-      </motion.main>
+
+        {/* Quick Login by Role */}
+        <div className="o360-divider">
+          <span className="o360-divider-label">
+            <Zap size={13} aria-hidden="true" /> Quick Login
+          </span>
+        </div>
+
+        <div className="o360-quick-grid" role="group" aria-label="Quick login by role">
+          {QUICK_ROLES.map((acct) => {
+            const Icon = acct.icon;
+            const isLoading = busy && quickRole === acct.role;
+            return (
+              <button
+                key={acct.role}
+                type="button"
+                className={`o360-quick-btn o360-quick-btn--${acct.tone}`}
+                onClick={() => handleQuickLogin(acct)}
+                disabled={busy}
+              >
+                <span className="o360-quick-icon" aria-hidden="true">
+                  {isLoading ? <span className="o360-spinner o360-spinner--dark" /> : <Icon size={16} strokeWidth={2.1} />}
+                </span>
+                <span className="o360-quick-text">
+                  <span className="o360-quick-role">{acct.label}</span>
+                  <span className="o360-quick-email">{acct.email}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        </main>
+      </motion.div>
 
       <p className="o360-foot">
         Alumni without an account? <Link to="/request-access">Request access</Link>

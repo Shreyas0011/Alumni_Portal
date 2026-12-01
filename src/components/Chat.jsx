@@ -69,11 +69,11 @@ export const ChatThread = ({ withUid, name, subtitle, verified, onClose, autoFoc
             <div key={m.id} style={{ display: 'contents' }}>
               {showDay && <div style={{ alignSelf: 'center', fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-dim)', margin: '0.5rem 0 0.25rem' }}>{day}</div>}
               <div style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%' }}>
-                <div style={{ background: mine ? 'var(--blue-700)' : 'var(--gray-100)', color: mine ? '#fff' : 'var(--text-main)', padding: '0.6rem 0.95rem', borderRadius: mine ? '16px 16px 4px 16px' : '16px 16px 16px 4px', fontSize: '0.875rem', lineHeight: 1.45, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                <div style={{ background: mine ? 'linear-gradient(180deg, #1683ff 0%, #0071e3 100%)' : 'rgba(142, 142, 147, 0.14)', color: mine ? '#fff' : 'var(--text-main)', padding: '0.6rem 0.95rem', borderRadius: mine ? '18px 18px 5px 18px' : '18px 18px 18px 5px', fontSize: '0.88rem', lineHeight: 1.45, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', boxShadow: mine ? '0 4px 12px -4px rgba(0, 113, 227, 0.4)' : 'none' }}>
                   {m.text}
                 </div>
-                <div style={{ fontSize: '0.65rem', color: 'var(--text-dim)', textAlign: mine ? 'right' : 'left', marginTop: '0.15rem' }}>
-                  {timeOf(m.createdAt)}{mine && m.read ? ' · Seen' : ''}
+                <div style={{ fontSize: '0.65rem', color: 'var(--text-dim)', textAlign: mine ? 'right' : 'left', marginTop: '0.18rem' }}>
+                  {timeOf(m.createdAt)}{mine && m.read ? ' · Read' : ''}
                 </div>
               </div>
             </div>
@@ -82,8 +82,8 @@ export const ChatThread = ({ withUid, name, subtitle, verified, onClose, autoFoc
         <div ref={endRef} />
       </div>
 
-      {error && <div role="alert" style={{ padding: '0.5rem 1.25rem', fontSize: '0.8rem', color: '#b91c1c', background: '#fef2f2' }}>{error}</div>}
-      <div style={{ padding: '0.85rem', borderTop: '1px solid var(--border)', display: 'flex', gap: '0.5rem', background: '#fafafa' }}>
+      {error && <div role="alert" style={{ padding: '0.5rem 1.25rem', fontSize: '0.8rem', color: '#c21c13', background: 'rgba(255, 59, 48, 0.08)' }}>{error}</div>}
+      <div style={{ padding: '0.85rem', borderTop: '1px solid var(--border)', display: 'flex', gap: '0.5rem', background: 'rgba(255, 255, 255, 0.65)', WebkitBackdropFilter: 'blur(16px)', backdropFilter: 'blur(16px)' }}>
         <input
           autoFocus={autoFocus}
           value={text}
@@ -91,10 +91,10 @@ export const ChatThread = ({ withUid, name, subtitle, verified, onClose, autoFoc
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && send()}
           placeholder={`Message ${name?.split(' ')[0] || ''}…`}
           aria-label="Message"
-          style={{ flex: 1, borderRadius: '12px', border: '1px solid var(--border)', padding: '0.65rem 1rem', fontSize: '0.875rem', background: '#fff' }}
+          style={{ flex: 1, borderRadius: '999px', border: '1px solid rgba(15, 23, 42, 0.12)', padding: '0.62rem 1.05rem', fontSize: '0.88rem', background: 'rgba(255, 255, 255, 0.9)' }}
         />
-        <button onClick={send} disabled={sending || !text.trim()} aria-label="Send" style={{ background: 'var(--blue-700)', color: '#fff', border: 'none', borderRadius: '12px', width: 42, height: 42, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', opacity: !text.trim() ? 0.6 : 1, flexShrink: 0 }}>
-          {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+        <button onClick={send} disabled={sending || !text.trim()} aria-label="Send" style={{ background: 'linear-gradient(180deg, #1683ff 0%, #0071e3 100%)', color: '#fff', border: 'none', borderRadius: '50%', width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', opacity: !text.trim() ? 0.55 : 1, flexShrink: 0, boxShadow: '0 4px 12px -4px rgba(0, 113, 227, 0.5)' }}>
+          {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
         </button>
       </div>
     </div>
@@ -107,10 +107,10 @@ export const ChatDrawer = ({ person, onClose }) => (
     {person && (
       <>
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.15)', backdropFilter: 'blur(4px)', zIndex: 1000 }} />
-        <motion.div initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', damping: 25 }}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.2)', WebkitBackdropFilter: 'blur(8px)', backdropFilter: 'blur(8px)', zIndex: 1000 }} />
+        <motion.div initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', damping: 28, stiffness: 280 }}
           role="dialog" aria-modal="true" aria-label={`Chat with ${person.name}`}
-          style={{ position: 'fixed', top: 0, right: 0, width: 'min(420px, 100vw)', height: '100%', background: '#fff', zIndex: 1001, boxShadow: '-10px 0 30px rgba(0,0,0,0.08)' }}>
+          style={{ position: 'fixed', top: 0, right: 0, width: 'min(420px, 100vw)', height: '100%', background: 'rgba(255, 255, 255, 0.84)', WebkitBackdropFilter: 'blur(32px) saturate(190%)', backdropFilter: 'blur(32px) saturate(190%)', borderLeft: '1px solid rgba(255, 255, 255, 0.9)', zIndex: 1001, boxShadow: '-16px 0 48px rgba(15, 23, 42, 0.14)' }}>
           <ChatThread withUid={person.uid} name={person.name} subtitle={person.subtitle} verified={person.verified} onClose={onClose} />
         </motion.div>
       </>

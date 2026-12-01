@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { User, LIST_COLLECTIONS, Setting, Message } from './models/index.js';
 import { writeList, writeSetting } from './routes/data.js';
@@ -7,6 +8,8 @@ import {
   initialVolunteering, initialInterviews, upcomingSampleEvents,
 } from '../src/data/seedData.js';
 
+const getDemoPassword = () => process.env.SEED_DEMO_PASSWORD || '';
+
 /* One sign-in email per role (RBAC). All use SEED_DEMO_PASSWORD from server/.env.
    Alumni sign in with their own registered email (e.g. the seeded alumni list). */
 export const ROLE_ACCOUNTS = [
@@ -14,6 +17,12 @@ export const ROLE_ACCOUNTS = [
   { email: 'admin@startsmart.edu', institutionalId: 'SS-ADM-001', name: 'Dean of Commerce / Admin', role: 'admin' },
   { email: 'professor@startsmart.edu', institutionalId: 'SS-PRF-001', name: 'Prof. Demo Faculty', role: 'professor' },
   { email: 'student@startsmart.edu', institutionalId: 'SS-STU-001', name: 'Demo Student', role: 'student', profileStatus: 'incomplete' },
+];
+
+const SEEDED_DEMO_EMAILS = [
+  ...ROLE_ACCOUNTS.map((a) => a.email.toLowerCase()),
+  ...initialAlumniList.map((p) => p.email?.toLowerCase()).filter(Boolean),
+  ...initialPendingProfiles.map((p) => p.email?.toLowerCase()).filter(Boolean),
 ];
 
 /**
@@ -30,7 +39,7 @@ async function withFaculty(items) {
 export async function seedIfEmpty({ force = false } = {}) {
   if (!force && (await User.estimatedDocumentCount()) > 0) return false;
 
-  const demoPassword = process.env.SEED_DEMO_PASSWORD;
+  const demoPassword = getDemoPassword();
   if (!demoPassword) {
     console.warn('[seed] SEED_DEMO_PASSWORD missing in server/.env — skipping seed.');
     return false;
@@ -95,7 +104,7 @@ export async function migrateData() {
   await moveToStartSmartEmails();
 
   // RBAC: make sure every role has its sign-in account (never overwrites existing ones)
-  const demoPassword = process.env.SEED_DEMO_PASSWORD;
+  const demoPassword = getDemoPassword();
   if (demoPassword) {
     let passwordHash = null;
     for (const account of ROLE_ACCOUNTS) {
@@ -103,6 +112,25 @@ export async function migrateData() {
       passwordHash = passwordHash || (await bcrypt.hash(demoPassword, 10));
       await User.create({ ...account, passwordHash });
       console.log(`[migrate] Created ${account.role} account ${account.email}`);
+    }
+
+    // Keep seeded demo accounts in sync whenever SEED_DEMO_PASSWORD changes in env
+    const pwFingerprint = crypto.createHash('sha256').update(demoPassword).digest('hex');
+    const savedFp = await Setting.findOne({ key: '_demoPasswordFingerprint' }).lean();
+    if (savedFp?.value !== pwFingerprint) {
+      passwordHash = passwordHash || (await bcrypt.hash(demoPassword, 10));
+      const res = await User.updateMany(
+        { email: { $in: SEEDED_DEMO_EMAILS } },
+        { $set: { passwordHash } }
+      );
+      await Setting.updateOne(
+        { key: '_demoPasswordFingerprint' },
+        { $set: { value: pwFingerprint } },
+        { upsert: true }
+      );
+      if (res.modifiedCount) {
+        console.log(`[migrate] Synced default demo password for ${res.modifiedCount} seeded account(s).`);
+      }
     }
   }
   // PIN sign-in was removed: drop the old warden / mess staff accounts
@@ -260,7 +288,8 @@ async function moveToStartSmartEmails() {
     for (const doc of docs) {
       const json = JSON.stringify(doc);
       if (!json.includes(OLD_DOMAIN)) continue;
-      const { _id, ...rest } = JSON.parse(json.split(OLD_DOMAIN).join(NEW_DOMAIN));
+      const rest = JSON.parse(json.split(OLD_DOMAIN).join(NEW_DOMAIN));
+      delete rest._id;
       await Model.updateOne({ _id: doc._id }, { $set: rest });
       items += 1;
     }

@@ -55,6 +55,10 @@ router.post('/login', async (req, res, next) => {
       return res.status(401).json({ message: 'That email or password doesn’t match our records.' });
     }
 
+    if (user.role === 'professor') {
+      return res.status(403).json({ message: 'Professor sign-in is disabled on this portal.' });
+    }
+
     // Alumni must be approved by an admin before they can sign in
     const session = await sessionUser(user);
     if (!session) {
@@ -65,6 +69,35 @@ router.post('/login', async (req, res, next) => {
       return res.status(403).json({ code: 'pending', message: 'Your access request is waiting for admin approval. You’ll get an email once it’s approved.' });
     }
 
+    user.lastLogin = new Date();
+    await user.save();
+    res.json({ token: signToken(user, session.id), user: session });
+  } catch (err) { next(err); }
+});
+
+/* POST /api/auth/quick-login  { role } — one-click demo sign-in without exposing passwords in client code */
+const QUICK_ROLE_EMAILS = {
+  alumni: 'priya@goldman.com',
+  student: 'student@startsmart.edu',
+  admin: 'admin@startsmart.edu',
+  superadmin: 'superadmin@startsmart.edu',
+};
+
+router.post('/quick-login', async (req, res, next) => {
+  try {
+    if (process.env.ENABLE_QUICK_LOGIN === 'false') {
+      return res.status(403).json({ message: 'Quick login is disabled.' });
+    }
+    const role = String(req.body?.role || '').trim().toLowerCase();
+    const email = QUICK_ROLE_EMAILS[role];
+    if (!email) {
+      return res.status(400).json({ message: 'Choose a valid quick login role.' });
+    }
+    const user = await User.findOne({ email });
+    const session = user && (await sessionUser(user));
+    if (!session) {
+      return res.status(404).json({ message: 'Demo account for this role is not seeded yet.' });
+    }
     user.lastLogin = new Date();
     await user.save();
     res.json({ token: signToken(user, session.id), user: session });
