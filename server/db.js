@@ -10,7 +10,7 @@ let memoryServer = null;
  *   trials when MongoDB isn't installed. Data is lost when the server stops.
  */
 export async function connectDB() {
-  let uri = process.env.MONGODB_URI?.trim().replace(/^['"]|['"]$/g, '');
+  let uri = (process.env.MONGODB_URI || process.env.MONGO_URI)?.trim().replace(/^['"]|['"]$/g, '');
 
   if (process.env.USE_MEMORY_DB === 'true') {
     const { MongoMemoryServer } = await import('mongodb-memory-server');
@@ -26,7 +26,7 @@ export async function connectDB() {
   }
 
   if (!uri) {
-    throw new Error('MONGODB_URI is not set. Copy server/.env.example to server/.env and fill it in.');
+    throw new Error('MONGODB_URI is not set. Add MONGODB_URI in Render Environment Variables or server/.env.');
   }
 
   // If the connection string omits a database name (e.g. ends with `.mongodb.net/`),
@@ -42,10 +42,12 @@ export async function connectDB() {
     if (!pathDb) {
       options.dbName = process.env.MONGODB_DB_NAME || 'overall360';
     }
+    console.log(`[db] Connecting to MongoDB host "${parsed.host}" (db: "${pathDb || options.dbName}")...`);
   } catch {
     if (process.env.MONGODB_DB_NAME) {
       options.dbName = process.env.MONGODB_DB_NAME;
     }
+    console.log('[db] Connecting to MongoDB...');
   }
 
   // Portal collections use flexible schemas, so filters on fields like `email`
