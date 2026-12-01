@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useDeferredValue } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Filter, Globe, MessageSquare, MapPin, Briefcase, GraduationCap, X, UserPlus, Check, Send, Loader2 } from 'lucide-react';
 import { useData } from '../context/DataContext';
@@ -39,6 +39,7 @@ const Directory = () => {
   const [isTyping, setIsTyping] = useState(false);
   const [params] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(params.get('q') || '');
+  const deferredSearch = useDeferredValue(searchQuery);
   const [toast, setToast] = useState(null);
 
   // Filter selection states
@@ -53,7 +54,6 @@ const Directory = () => {
   const [chatPerson, setChatPerson] = useState(null);
   const { personById } = useSocial();
   const openRealChat = (a) => setChatPerson(personById(a.uid) || { uid: a.uid, name: a.name, subtitle: `${a.role} · ${a.company}`, verified: true });
-  const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 12;
 
   const allAlumni = useMemo(() => buildDirectory(alumniList), [alumniList]);
@@ -66,19 +66,24 @@ const Directory = () => {
   const uniqueDomains = useMemo(() => [...new Set(allAlumni.map(a => a.domain))].sort(), [allAlumni]);
   const batchFilter = section === 'batchmates' ? myBatch : selectedBatch;
 
-  // Handle resets on filter changes
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, selectedDept, selectedLocation, selectedBatch, selectedIndustry, selectedDomain, selectedCredential, selectedAvailability, verifiedOnly, section, myBatch]);
+  // Reset pagination cleanly when any filter changes without a cascading useEffect
+  const filterKey = `${deferredSearch}|${selectedDept}|${selectedLocation}|${batchFilter}|${selectedIndustry}|${selectedDomain}|${selectedCredential}|${selectedAvailability}|${verifiedOnly}|${section}`;
+  const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
+  const currentPage = pageState.key === filterKey ? pageState.page : 1;
+  const setCurrentPage = (next) => setPageState((prev) => {
+    const base = prev.key === filterKey ? prev.page : 1;
+    return { key: filterKey, page: typeof next === 'function' ? next(base) : next };
+  });
 
-  // Dynamic filter logic
+  // Dynamic filter logic (deferred search keeps input typing responsive)
   const filteredAlumni = useMemo(() => {
+    const q = deferredSearch.trim().toLowerCase();
     return allAlumni.filter(a => {
-      const matchesSearch = searchQuery === '' || 
-        a.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        a.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        a.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        a.dept.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesSearch = !q ||
+        a.name.toLowerCase().includes(q) ||
+        a.role.toLowerCase().includes(q) ||
+        a.company.toLowerCase().includes(q) ||
+        a.dept.toLowerCase().includes(q);
         
       const matchesDept = !selectedDept || a.dept === selectedDept;
       const matchesLocation = !selectedLocation || a.location === selectedLocation;
@@ -91,7 +96,7 @@ const Directory = () => {
       
       return matchesSearch && matchesDept && matchesLocation && matchesBatch && matchesFacets;
     });
-  }, [allAlumni, searchQuery, selectedDept, selectedLocation, batchFilter, selectedIndustry, selectedDomain, selectedCredential, selectedAvailability, verifiedOnly]);
+  }, [allAlumni, deferredSearch, selectedDept, selectedLocation, batchFilter, selectedIndustry, selectedDomain, selectedCredential, selectedAvailability, verifiedOnly]);
 
   // Paginated subset
   const totalPages = Math.ceil(filteredAlumni.length / itemsPerPage);

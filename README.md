@@ -23,7 +23,6 @@ The sign-in page is the first page. Each role has its own email, and the server 
 |---|---|---|
 | `superadmin@startsmart.edu` | Super Admin | Admin portal (`/admin`) |
 | `admin@startsmart.edu` | Admin | Admin portal (`/admin`) |
-| `professor@startsmart.edu` | Professor | Faculty portal (`/professor/dashboard`) |
 | `student@startsmart.edu` | Student | Student portal (profile completion first) |
 | Seeded alumni emails, e.g. `priya@goldman.com` | Alumni | Alumni portal (`/alumni/dashboard`) |
 

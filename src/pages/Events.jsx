@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Calendar, MapPin, Clock, ArrowRight, Check, CreditCard } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
@@ -7,6 +7,12 @@ import { useAuth } from '../context/AuthContext';
 import useRazorpay from '../hooks/useRazorpay';
 import EventCover from '../components/EventCover';
 import { isRealPhoto } from '../lib/eventImage';
+import './Events.css';
+
+const formatDate = (d) => {
+  if (!d) return '';
+  return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+};
 
 const Events = () => {
   const { events, registerForEvent, unregisterFromEvent } = useData();
@@ -18,26 +24,34 @@ const Events = () => {
 
   // Split by date so finished events can't be registered for
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
-  const isPast = (e) => Boolean(e.date) && e.date < today;
-  const upcoming = events.filter(e => !isPast(e)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const past = events.filter(isPast).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const isPast = useCallback((e) => Boolean(e.date) && e.date < today, [today]);
+
+  const upcoming = useMemo(
+    () => events.filter((e) => !isPast(e)).sort((a, b) => String(a.date).localeCompare(String(b.date))),
+    [events, isPast]
+  );
+  const past = useMemo(
+    () => events.filter(isPast).sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    [events, isPast]
+  );
   const list = when === 'upcoming' ? upcoming : past;
 
-  const categories = ['All', ...new Set(list.map(e => e.category))];
+  const categories = useMemo(() => ['All', ...new Set(list.map((e) => e.category))], [list]);
   const category = categories.includes(activeCategory) ? activeCategory : 'All';
-  const filteredEvents = category === 'All' ? list : list.filter(e => e.category === category);
+  const filteredEvents = useMemo(
+    () => (category === 'All' ? list : list.filter((e) => e.category === category)),
+    [list, category]
+  );
 
   // Feature the flagged event, or the next one coming up
-  const featuredEvent = when === 'upcoming' && category === 'All' ? (upcoming.find(e => e.featured) || upcoming[0]) : null;
+  const featuredEvent = useMemo(
+    () => (when === 'upcoming' && category === 'All' ? (upcoming.find((e) => e.featured) || upcoming[0]) : null),
+    [when, category, upcoming]
+  );
 
-  const formatDate = (d) => {
-    if (!d) return '';
-    const date = new Date(d);
-    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-  };
-
-  const handleRegister = (event) => {
-    const alreadyRegistered = event.registrations?.some(r => r.userId === (user?.id || 'guest'));
+  const handleRegister = useCallback((event) => {
+    const uid = user?.id || 'guest';
+    const alreadyRegistered = event.registrations?.some((r) => r.userId === uid);
     if (alreadyRegistered) return;
 
     if (event.fee > 0) {
@@ -47,7 +61,7 @@ const Events = () => {
         description: `Registration for ${event.title}`,
         user,
         onSuccess: () => {
-          registerForEvent(event.id, user?.id || 'guest', user?.name || 'Guest');
+          registerForEvent(event.id, uid, user?.name || 'Guest');
           setToast(`Payment successful! Registered for ${event.title} 🎉`);
           setTimeout(() => setToast(null), 4000);
         },
@@ -57,48 +71,25 @@ const Events = () => {
         },
       });
     } else {
-      registerForEvent(event.id, user?.id || 'guest', user?.name || 'Guest');
+      registerForEvent(event.id, uid, user?.name || 'Guest');
       setToast(`Registered for ${event.title}!`);
       setTimeout(() => setToast(null), 3000);
     }
-  };
+  }, [user, openRazorpay, registerForEvent]);
 
-  const handleUnregister = (event) => {
+  const handleUnregister = useCallback((event) => {
     unregisterFromEvent(event.id, user?.id || 'guest');
     setToast(`Unregistered from ${event.title}`);
     setTimeout(() => setToast(null), 3000);
-  };
+  }, [user, unregisterFromEvent]);
 
-  const isRegistered = (event) =>
-    event.registrations?.some(r => r.userId === (user?.id || 'guest'));
+  const isRegistered = useCallback(
+    (event) => event.registrations?.some((r) => r.userId === (user?.id || 'guest')),
+    [user?.id]
+  );
 
   return (
     <div className="page">
-      <style>{`
-        .ev-featured { display: grid; grid-template-columns: 1.2fr 1fr; background: white; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-md); border: 1px solid var(--border); margin-bottom: 2.25rem; }
-        .ev-featured-img { width: 100%; height: 100%; min-height: 320px; }
-        .ev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 2rem; }
-        .ev-card { background: white; border-radius: 20px; overflow: hidden; border: 1px solid var(--border); display: flex; flex-direction: column; transition: all 0.35s ease; }
-        .ev-card:hover { box-shadow: 0 12px 28px rgba(37,99,235,0.08); border-color: var(--blue-200); }
-        .ev-card-img { position: relative; height: 190px; overflow: hidden; }
-        .ev-card-img .evc > img, .ev-card-img .evc-art { transition: transform 0.5s ease; }
-                .ev-card:hover .ev-card-img .evc > img, .ev-card:hover .ev-card-img .evc-art { transform: scale(1.05); }
-        .date-chip { position: absolute; top: 1rem; left: 1rem; background: white; padding: 0.4rem 0.85rem; border-radius: 10px; font-size: 0.78rem; font-weight: 800; color: var(--blue-700); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-        .cat-badge { position: absolute; top: 1rem; right: 1rem; background: var(--blue-700); color: white; padding: 0.35rem 0.9rem; border-radius: 99px; font-size: 0.72rem; font-weight: 700; }
-        .ev-body { padding: 1.5rem; flex: 1; display: flex; flex-direction: column; }
-        .filter-bar { display: flex; gap: 0.5rem; overflow-x: auto; margin-bottom: 1.5rem; scrollbar-width: none; }
-        .filter-btn { padding: 0.55rem 1.15rem; border-radius: 99px; border: 1px solid var(--border); background: white; color: var(--text-muted); font-weight: 600; font-size: 0.875rem; white-space: nowrap; cursor: pointer; transition: 0.25s; }
-        .filter-btn:hover { border-color: var(--blue-400); color: var(--blue-700); }
-        .filter-btn.active { background: var(--blue-700); color: white; border-color: var(--blue-700); box-shadow: 0 4px 12px rgba(37,99,235,0.25); }
-        .reg-btn { width: 100%; padding: 0.8rem; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 0.6rem; font-weight: 700; font-size: 0.875rem; border: none; cursor: pointer; transition: 0.25s; }
-        .reg-btn.primary { background: var(--blue-700); color: white; }
-        .reg-btn.primary:hover { background: var(--blue-800); }
-        .reg-btn.done { background: #f0fdf4; color: #059669; cursor: default; }
-        .reg-btn.ended { background: var(--gray-100); color: var(--text-dim); cursor: default; }
-        .ev-card.is-past .ev-card-img { filter: grayscale(0.6); }
-        @media (max-width: 900px) { .ev-featured { grid-template-columns: 1fr; } .ev-featured-img { min-height: 0; aspect-ratio: 16 / 9; } .ev-featured-body { padding: 1.75rem !important; } .ev-featured-body h2 { font-size: 1.5rem !important; } }
-        @media (max-width: 400px) { .ev-grid { grid-template-columns: 1fr; } }
-      `}</style>
 
       {/* Toast */}
       <AnimatePresence>

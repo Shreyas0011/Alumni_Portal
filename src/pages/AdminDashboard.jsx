@@ -129,25 +129,25 @@ const AdminDashboard = () => {
   ];
 
   return (
-    <div className="admin-page" style={{ background: 'var(--gray-50)', minHeight: '100vh', padding: 'clamp(1.5rem, 4vw, 2.5rem) clamp(1rem, 4vw, 3rem)' }}>
+    <div className="admin-page" style={{ background: 'transparent', minHeight: '100vh', padding: 'clamp(1.5rem, 4vw, 2.5rem) clamp(1rem, 4vw, 3rem)' }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem 1.5rem', marginBottom: '2.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem 1.5rem', marginBottom: '2.25rem' }}>
           <div style={{ flex: '1 1 280px', minWidth: 0 }}>
-            <h1 style={{ fontSize: 'clamp(1.5rem, 5vw, 2rem)', fontWeight: 800, marginBottom: '0.25rem' }}>Admin <span style={{ background: 'linear-gradient(135deg, var(--blue-700), var(--blue-500))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Command Center</span></h1>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Manage alumni, moderate content, and broadcast updates.</p>
+            <h1 style={{ fontSize: 'clamp(1.5rem, 5vw, 2.05rem)', fontWeight: 800, letterSpacing: '-0.028em', marginBottom: '0.25rem' }}>Admin <span style={{ background: 'linear-gradient(135deg, var(--blue-700), var(--blue-500))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Command Center</span></h1>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem' }}>Manage alumni, moderate content, and broadcast updates.</p>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <button className="btn btn-outline" onClick={() => setActiveTab('import')} style={{ padding: '0.65rem 1.25rem' }}><Upload size={16} /> Add to Batch</button>
-            <button className="btn btn-primary" onClick={generateAiSummary} style={{ padding: '0.65rem 1.25rem' }}><Sparkles size={16} /> AI Summary</button>
-            <button className="btn btn-outline" onClick={handleLogout} style={{ padding: '0.65rem 1.25rem', color: '#ef4444', borderColor: '#ef4444' }}>Sign Out</button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+            <button className="btn btn-outline" onClick={() => setActiveTab('import')} style={{ padding: '0.6rem 1.15rem' }}><Upload size={16} /> Add to Batch</button>
+            <button className="btn btn-primary" onClick={generateAiSummary} style={{ padding: '0.6rem 1.15rem' }}><Sparkles size={16} /> AI Summary</button>
+            <button className="btn btn-outline" onClick={handleLogout} style={{ padding: '0.6rem 1.15rem', color: '#ff3b30', borderColor: 'rgba(255, 59, 48, 0.35)' }}>Sign Out</button>
           </div>
         </div>
 
-        {/* Tab Nav */}
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '2rem', overflowX: 'auto', paddingBottom: '0.25rem' }}>
+        {/* Tab Nav (Blue & White Apple Liquid Glass pills) */}
+        <div style={{ display: 'flex', gap: '0.45rem', marginBottom: '2rem', overflowX: 'auto', paddingBottom: '0.35rem' }}>
           {tabs.map(tab => (
-            <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.15rem', borderRadius: '99px', border: '1px solid', borderColor: activeTab === tab.id ? '#1e293b' : 'var(--border)', background: activeTab === tab.id ? '#1e293b' : '#fff', color: activeTab === tab.id ? '#fff' : 'var(--text-muted)', fontWeight: '600', fontSize: '0.82rem', whiteSpace: 'nowrap', cursor: 'pointer' }}>
+            <button key={tab.id} onClick={() => setActiveTab(tab.id)} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', padding: '0.56rem 1.12rem', borderRadius: '999px', border: '1px solid', borderColor: activeTab === tab.id ? '#1d5fe6' : 'rgba(255, 255, 255, 0.95)', background: activeTab === tab.id ? 'linear-gradient(180deg, #2b74ff 0%, #1d5fe6 100%)' : 'rgba(255, 255, 255, 0.78)', WebkitBackdropFilter: 'blur(16px) saturate(175%)', backdropFilter: 'blur(16px) saturate(175%)', boxShadow: activeTab === tab.id ? '0 8px 18px -6px rgba(29, 95, 230, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.3)' : '0 0 0 1px rgba(29, 95, 230, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.95)', color: activeTab === tab.id ? '#fff' : 'var(--text-muted)', fontWeight: 700, fontSize: '0.82rem', whiteSpace: 'nowrap', cursor: 'pointer' }}>
               {tab.icon} {tab.label}
             </button>
           ))}

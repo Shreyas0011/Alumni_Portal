@@ -10,7 +10,7 @@ let memoryServer = null;
  *   trials when MongoDB isn't installed. Data is lost when the server stops.
  */
 export async function connectDB() {
-  let uri = process.env.MONGODB_URI;
+  let uri = process.env.MONGODB_URI?.trim().replace(/^['"]|['"]$/g, '');
 
   if (process.env.USE_MEMORY_DB === 'true') {
     const { MongoMemoryServer } = await import('mongodb-memory-server');
@@ -29,10 +29,29 @@ export async function connectDB() {
     throw new Error('MONGODB_URI is not set. Copy server/.env.example to server/.env and fill it in.');
   }
 
+  // If the connection string omits a database name (e.g. ends with `.mongodb.net/`),
+  // default to `overall360` instead of MongoDB's fallback `test` database.
+  const options = {
+    serverSelectionTimeoutMS: 15000,
+    socketTimeoutMS: 45000,
+    maxPoolSize: 10,
+  };
+  try {
+    const parsed = new URL(uri);
+    const pathDb = parsed.pathname.replace(/^\/+|\/+$/g, '');
+    if (!pathDb) {
+      options.dbName = process.env.MONGODB_DB_NAME || 'overall360';
+    }
+  } catch {
+    if (process.env.MONGODB_DB_NAME) {
+      options.dbName = process.env.MONGODB_DB_NAME;
+    }
+  }
+
   // Portal collections use flexible schemas, so filters on fields like `email`
   // must not be stripped by strictQuery.
   mongoose.set('strictQuery', false);
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 });
+  await mongoose.connect(uri, options);
   console.log(`[db] Connected to MongoDB database "${mongoose.connection.name}"`);
 }
 

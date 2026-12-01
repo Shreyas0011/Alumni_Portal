@@ -23,9 +23,13 @@ dist-ssr
 *.sln
 *.sw?
 
-# Server secrets
+# Environment & server secrets (never commit real values)
 .env
+.env.*
+!.env.example
 server/.env
+server/.env.*
+!server/.env.example
 
 # Local Claude Code settings
 .claude/

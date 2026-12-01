@@ -171,7 +171,7 @@ const ProfileCompletion = () => {
   ];
 
   return (
-    <div style={{ minHeight: '100vh', padding: '2rem', background: 'linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%)' }}>
+    <div style={{ minHeight: '100vh', padding: '2rem', background: 'transparent' }}>
       <div className="container" style={{ maxWidth: '800px' }}>
         <motion.div
           initial={{ opacity: 0, y: 20 }}

@@ -5,12 +5,16 @@
  *   const pay = useRazorpay();
  *   pay({ amount: 500, name: 'Event Title', user, onSuccess });
  *
- * NOTE: This uses a TEST key (rzp_test_...). Replace with your live key in production.
+ * NOTE: Set VITE_RAZORPAY_KEY in your local .env or Vercel environment variables.
  */
-const RAZORPAY_KEY = 'rzp_test_1DP5mmOlF5G5ag'; // ← replace with your actual Razorpay key
+const RAZORPAY_KEY = import.meta.env.VITE_RAZORPAY_KEY || '';
 
 const useRazorpay = () => {
   const openCheckout = ({ amount, eventTitle, description, user, onSuccess, onFailure }) => {
+    if (!RAZORPAY_KEY) {
+      if (onFailure) onFailure('Razorpay key is not configured (VITE_RAZORPAY_KEY).');
+      return;
+    }
     if (typeof window.Razorpay === 'undefined') {
       alert('Razorpay SDK failed to load. Please check your internet connection and try again.');
       return;

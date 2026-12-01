@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, User, Briefcase, Calendar, FileText, HeartHandshake, LayoutGrid, CornerDownLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -6,10 +6,6 @@ import { useData } from '../context/DataContext';
 import { useSocial } from '../context/SocialContext';
 import { canAccess, homeFor } from '../lib/roles';
 import { VerifiedBadge } from './Badges';
-
-// Open from anywhere: window.dispatchEvent(new CustomEvent('search:open', { detail: 'text' }))
-// eslint-disable-next-line react-refresh/only-export-components
-export const openSearch = (query = '') => window.dispatchEvent(new CustomEvent('search:open', { detail: query }));
 
 const PAGES = [
   { label: 'Directory', path: '/directory' },
@@ -31,6 +27,7 @@ const SearchPalette = () => {
   const { people } = useSocial();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  const deferredQ = useDeferredValue(q);
   const [active, setActive] = useState(0);
   const inputRef = useRef(null);
   const navigate = useNavigate();
@@ -51,7 +48,7 @@ const SearchPalette = () => {
   useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 0); }, [open]);
 
   const results = useMemo(() => {
-    const term = q.trim().toLowerCase();
+    const term = deferredQ.trim().toLowerCase();
     const has = (...parts) => parts.filter(Boolean).join(' ').toLowerCase().includes(term);
     const groups = [];
     const pages = PAGES.filter((p) => canAccess(user, p.access || p.path) && !(p.hideFor || []).includes(user?.role) && (!term || has(p.label)))
@@ -77,7 +74,7 @@ const SearchPalette = () => {
     if (vo.length) groups.push({ name: 'Volunteering', items: vo });
     if (pages.length) groups.push({ name: 'Pages', items: pages });
     return groups;
-  }, [q, people, jobs, events, interviews, volunteering, user, navigate]);
+  }, [deferredQ, people, jobs, events, interviews, volunteering, user, navigate]);
 
   const flat = results.flatMap((g) => g.items);
 
@@ -92,33 +89,33 @@ const SearchPalette = () => {
 
   let idx = -1;
   return (
-    <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.4)', backdropFilter: 'blur(4px)', zIndex: 2500, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: '12vh 1rem 1rem' }}>
-      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Search the portal" className="card" style={{ width: 'min(620px, 100%)', padding: 0, overflow: 'hidden', boxShadow: 'var(--shadow-lg)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.9rem 1.1rem', borderBottom: '1px solid var(--border)' }}>
+    <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.24)', WebkitBackdropFilter: 'blur(10px)', backdropFilter: 'blur(10px)', zIndex: 2500, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: '12vh 1rem 1rem' }}>
+      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Search the portal" className="card apple-glass-popover" style={{ width: 'min(620px, 100%)', padding: 0, borderRadius: 22, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.95rem 1.2rem', borderBottom: '1px solid var(--border)' }}>
           <Search size={18} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
           <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKeyDown}
             placeholder="Search people, jobs, events, interview tips…" aria-label="Search"
             style={{ border: 'none', outline: 'none', fontSize: '1rem', padding: 0, background: 'transparent', boxShadow: 'none' }} />
-          <kbd style={{ fontSize: '0.65rem', fontWeight: 700, border: '1px solid var(--border)', borderRadius: 4, padding: '2px 6px', color: 'var(--text-dim)' }}>Esc</kbd>
+          <kbd style={{ fontSize: '0.66rem', fontWeight: 700, border: '1px solid rgba(15, 23, 42, 0.1)', background: 'rgba(15, 23, 42, 0.04)', borderRadius: 6, padding: '2px 7px', color: 'var(--text-muted)' }}>Esc</kbd>
         </div>
-        <div style={{ maxHeight: '55vh', overflowY: 'auto', padding: '0.4rem 0' }}>
+        <div style={{ maxHeight: '55vh', overflowY: 'auto', padding: '0.45rem' }}>
           {flat.length === 0 && <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>No results for “{q}”.</div>}
           {results.map((g) => (
             <div key={g.name}>
-              <div style={{ padding: '0.5rem 1.1rem 0.25rem', fontSize: '0.65rem', fontWeight: 800, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{g.name}</div>
+              <div style={{ padding: '0.5rem 0.75rem 0.25rem', fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{g.name}</div>
               {g.items.map((it) => {
                 idx += 1;
                 const i = idx;
                 const Icon = it.icon;
                 return (
                   <button key={it.key} onClick={() => choose(it)} onMouseEnter={() => setActive(i)}
-                    style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', width: '100%', textAlign: 'left', padding: '0.6rem 1.1rem', border: 'none', background: active === i ? 'var(--blue-50)' : 'transparent', cursor: 'pointer' }}>
+                    style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', width: '100%', textAlign: 'left', padding: '0.6rem 0.75rem', borderRadius: 12, border: 'none', background: active === i ? 'rgba(0, 113, 227, 0.1)' : 'transparent', cursor: 'pointer' }}>
                     <Icon size={16} style={{ color: 'var(--blue-700)', flexShrink: 0 }} />
                     <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontWeight: 700, fontSize: '0.88rem' }}>{it.title}{it.verified && <VerifiedBadge size={13} />}</span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-main)' }}>{it.title}{it.verified && <VerifiedBadge size={13} />}</span>
                       <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.sub}</span>
                     </span>
-                    {active === i && <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 3 }}>{it.action || 'Open'} <CornerDownLeft size={12} /></span>}
+                    {active === i && <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--blue-700)', display: 'flex', alignItems: 'center', gap: 3 }}>{it.action || 'Open'} <CornerDownLeft size={12} /></span>}
                   </button>
                 );
               })}
