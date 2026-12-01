@@ -1,3 +1,4 @@
+import dns from 'node:dns';
 import mongoose from 'mongoose';
 
 let memoryServer = null;
@@ -16,6 +17,12 @@ export async function connectDB() {
     memoryServer = await MongoMemoryServer.create();
     uri = memoryServer.getUri('overall360');
     console.log('[db] Using in-memory MongoDB (data resets on restart)');
+  }
+
+  // Optional: some networks' DNS can't resolve MongoDB Atlas "mongodb+srv"
+  // addresses from Node. DNS_SERVERS=8.8.8.8,1.1.1.1 uses public resolvers.
+  if (process.env.DNS_SERVERS) {
+    dns.setServers(process.env.DNS_SERVERS.split(',').map((s) => s.trim()).filter(Boolean));
   }
 
   if (!uri) {

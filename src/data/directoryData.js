@@ -84,7 +84,7 @@ export const buildDirectory = (alumniList) => {
     id: `global-${a.id}`,
     name: a.name,
     role: a.profession || (a.role === 'student' ? 'Undergraduate Student' : 'Alumnus'),
-    company: a.company || (a.role === 'student' ? 'Transcend College' : 'Business'),
+    company: a.company || (a.role === 'student' ? 'Start Smart College' : 'Business'),
     initials: a.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2),
     dept: a.degree || a.fieldOfStudy || (a.role === 'student' ? 'Student' : 'Business'),
     location: a.location || 'Mumbai, India',

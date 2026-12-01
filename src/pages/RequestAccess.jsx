@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import { Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { motion } from 'framer-motion';
@@ -180,7 +181,7 @@ const RequestAccess = () => {
   return (
     <div className="o360-page">
       <Link to="/" className="o360-logo-wrap" aria-label="Back to sign in">
-        <img src="/logo.png" alt="Transcend Group of Institutions" />
+        <BrandLogo width={200} />
       </Link>
       <motion.div
         className="o360-card o360-card--wide"
@@ -227,7 +228,7 @@ const RequestAccess = () => {
                 </label>
                 <input 
                   type="text" 
-                  placeholder="Transcend School of Business / Delhi University" 
+                  placeholder="Start Smart School of Business / Delhi University" 
                   required 
                   value={regForm.college}
                   onChange={(e) => setRegForm({...regForm, college: e.target.value})}

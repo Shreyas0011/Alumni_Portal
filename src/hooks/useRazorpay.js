@@ -20,9 +20,8 @@ const useRazorpay = () => {
       key: RAZORPAY_KEY,
       amount: amount * 100,          // Razorpay expects paise
       currency: 'INR',
-      name: 'Transcend Alumni Portal',
+      name: 'Start Smart Alumni Portal',
       description: description || eventTitle,
-      image: '/logo.png',
       handler: function (response) {
         // Called when payment is successful
         if (onSuccess) onSuccess(response);

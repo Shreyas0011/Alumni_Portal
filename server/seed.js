@@ -10,10 +10,10 @@ import {
 /* One sign-in email per role (RBAC). All use SEED_DEMO_PASSWORD from server/.env.
    Alumni sign in with their own registered email (e.g. the seeded alumni list). */
 export const ROLE_ACCOUNTS = [
-  { email: 'superadmin@transcendgroup.org', institutionalId: 'TGI-SUP-001', name: 'Super Admin', role: 'superadmin' },
-  { email: 'admin@transcendgroup.org', institutionalId: 'TGI-ADM-001', name: 'Dean of Commerce / Admin', role: 'admin' },
-  { email: 'professor@transcendgroup.org', institutionalId: 'TGI-PRF-001', name: 'Prof. Demo Faculty', role: 'professor' },
-  { email: 'student@transcendgroup.org', institutionalId: 'TGI-STU-001', name: 'Demo Student', role: 'student', profileStatus: 'incomplete' },
+  { email: 'superadmin@startsmart.edu', institutionalId: 'SS-SUP-001', name: 'Super Admin', role: 'superadmin' },
+  { email: 'admin@startsmart.edu', institutionalId: 'SS-ADM-001', name: 'Dean of Commerce / Admin', role: 'admin' },
+  { email: 'professor@startsmart.edu', institutionalId: 'SS-PRF-001', name: 'Prof. Demo Faculty', role: 'professor' },
+  { email: 'student@startsmart.edu', institutionalId: 'SS-STU-001', name: 'Demo Student', role: 'student', profileStatus: 'incomplete' },
 ];
 
 /**
@@ -90,6 +90,10 @@ export async function seedIfEmpty({ force = false } = {}) {
  * in the layout, with real photos or with the drawn cover (empty image).
  */
 export async function migrateData() {
+  // Prototype rebrand: move the demo accounts from @transcendgroup.org to
+  // @startsmart.edu in place (same account, password and history)
+  await moveToStartSmartEmails();
+
   // RBAC: make sure every role has its sign-in account (never overwrites existing ones)
   const demoPassword = process.env.SEED_DEMO_PASSWORD;
   if (demoPassword) {
@@ -122,6 +126,8 @@ export async function migrateData() {
 
   await seedSampleMessages();
 
+  await renameToStartSmart();
+
   // Lists added after launch: seed sample content once
   for (const [key, items] of [['jobs', initialJobs], ['volunteering', initialVolunteering], ['interviews', initialInterviews]]) {
     if (await LIST_COLLECTIONS[key].estimatedDocumentCount()) continue;
@@ -142,17 +148,17 @@ export async function migrateData() {
 /* Sample conversations between the demo accounts, so Messages isn't empty.
    Added once per database. */
 const SAMPLE_THREADS = [
-  ['student@transcendgroup.org', 'priya@goldman.com', [
+  ['student@startsmart.edu', 'priya@goldman.com', [
     ['a', 'Hi Priya! I’m a final-year B.Com student. Could I ask you a few questions about breaking into investment banking?'],
     ['b', 'Of course! Happy to help. What would you like to know?'],
     ['a', 'How much financial modelling should I know before applying for analyst roles?'],
     ['b', 'Be comfortable building a 3-statement model and a simple DCF. I can share the practice case we use — request a session on the Mentorship page and we’ll go through it.'],
   ]],
-  ['student@transcendgroup.org', 'rahul@kpmg.com', [
+  ['student@startsmart.edu', 'rahul@kpmg.com', [
     ['a', 'Hello Rahul, I saw your Audit Associate posting. Is the role open to students finishing CA Inter this year?'],
     ['b', 'Yes, CA Inter candidates are welcome. Send a referral request from the Jobs page with your resume and I’ll forward it.'],
   ]],
-  ['professor@transcendgroup.org', 'priya@goldman.com', [
+  ['professor@startsmart.edu', 'priya@goldman.com', [
     ['a', 'Priya, thank you for signing up for the guest lecture. Could we fix the topic as “A day in investment banking”?'],
     ['b', 'Sounds perfect, Professor. I’ll keep it to 45 minutes with time for questions.'],
     ['a', 'Great. The final-year batch is very excited. I’ll send the room details closer to the date.'],
@@ -162,11 +168,11 @@ const SAMPLE_THREADS = [
     ['b', 'Wouldn’t miss it. I’m bringing two people from our audit team who want to hire juniors.'],
     ['a', 'Brilliant — I’ll introduce you to the placement cell there.'],
   ]],
-  ['admin@transcendgroup.org', 'priya@goldman.com', [
+  ['admin@startsmart.edu', 'priya@goldman.com', [
     ['a', 'Hi Priya, we’re putting together alumni speakers for the FinTech summit in January. Would you be open to joining a panel?'],
     ['b', 'Yes, happy to. Please share the panel topic and timings.'],
   ]],
-  ['student@transcendgroup.org', 'professor@transcendgroup.org', [
+  ['student@startsmart.edu', 'professor@startsmart.edu', [
     ['a', 'Good morning, Professor. I’ve uploaded my resume in the Career Hub for review — could you take a look when you have time?'],
     ['b', 'Morning! I’ll review it this week. Make sure your internship section lists the results, not just the tasks.'],
   ]],
@@ -202,4 +208,62 @@ async function seedSampleMessages() {
   await Message.insertMany(docs, { timestamps: false });
   await Setting.updateOne({ key: '_sampleMessagesSeeded' }, { $set: { value: true } }, { upsert: true });
   console.log(`[migrate] Added ${docs.length} sample message(s) in ${threadIndex} conversation(s).`);
+}
+
+/* Prototype rebrand: "Transcend …" names saved in earlier data become
+   "Start Smart …". Sign-in emails are left alone so accounts keep working. */
+async function renameToStartSmart() {
+  const swap = (v) => (typeof v === 'string' ? v.replace(/Transcend/g, 'Start Smart') : v);
+  let changed = 0;
+  for (const key of ['alumniList', 'pendingProfiles', 'events', 'broadcasts', 'posts', 'achievements']) {
+    const Model = LIST_COLLECTIONS[key];
+    const docs = await Model.find({}).lean();
+    for (const doc of docs) {
+      const set = {};
+      for (const [field, value] of Object.entries(doc)) {
+        if (field === '_id' || field === 'email') continue;
+        if (typeof value === 'string' && value.includes('Transcend')) set[field] = swap(value);
+      }
+      if (Object.keys(set).length) { await Model.updateOne({ _id: doc._id }, { $set: set }); changed += 1; }
+    }
+  }
+  const settings = await Setting.find({}).lean();
+  for (const st of settings) {
+    const json = JSON.stringify(st.value ?? null);
+    if (json && json.includes('Transcend')) {
+      await Setting.updateOne({ _id: st._id }, { $set: { value: JSON.parse(json.replace(/Transcend/g, 'Start Smart')) } });
+      changed += 1;
+    }
+  }
+  if (changed) console.log(`[migrate] Renamed Transcend to Start Smart in ${changed} record(s).`);
+}
+
+const OLD_DOMAIN = '@transcendgroup.org';
+const NEW_DOMAIN = '@startsmart.edu';
+
+async function moveToStartSmartEmails() {
+  const users = (await User.find({ email: /@transcendgroup\.org$/ })).filter((u) => u.email.endsWith(OLD_DOMAIN));
+  let moved = 0;
+  for (const u of users) {
+    const email = u.email.replace(OLD_DOMAIN, NEW_DOMAIN);
+    if (await User.exists({ email })) continue; // already moved / taken
+    u.email = email;
+    if (u.institutionalId?.startsWith('TGI-')) u.institutionalId = u.institutionalId.replace(/^TGI-/, 'SS-');
+    await u.save();
+    moved += 1;
+  }
+  // Copies of those emails inside saved items (e.g. referral requests)
+  let items = 0;
+  for (const key of Object.keys(LIST_COLLECTIONS)) {
+    const Model = LIST_COLLECTIONS[key];
+    const docs = await Model.find({}).lean();
+    for (const doc of docs) {
+      const json = JSON.stringify(doc);
+      if (!json.includes(OLD_DOMAIN)) continue;
+      const { _id, ...rest } = JSON.parse(json.split(OLD_DOMAIN).join(NEW_DOMAIN));
+      await Model.updateOne({ _id: doc._id }, { $set: rest });
+      items += 1;
+    }
+  }
+  if (moved || items) console.log(`[migrate] Moved ${moved} account(s) to ${NEW_DOMAIN}; updated ${items} saved item(s).`);
 }

@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -12,6 +14,8 @@ import socialRoutes from './routes/social.js';
 dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
 
 const app = express();
+// Behind a host's proxy (Render etc.): use the visitor's address for req.ip
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT) || 5000;
 
 app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(',') || true }));
@@ -23,6 +27,17 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/data', dataRoutes);
 app.use('/api/social', socialRoutes);
+app.use('/api', (_req, res) => res.status(404).json({ message: 'Not found' }));
+
+// In production the same server also serves the built website (npm run build
+// → dist/), so the whole portal is one service with one link. Any non-API path
+// returns index.html so in-app links still work on refresh.
+const distDir = fileURLToPath(new URL('../dist', import.meta.url));
+if (fs.existsSync(path.join(distDir, 'index.html'))) {
+  app.use(express.static(distDir, { index: false, maxAge: '1h' }));
+  app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
+  console.log('[web] Serving the built website from dist/');
+}
 
 app.use((err, _req, res, _next) => {
   console.error('[api]', err);

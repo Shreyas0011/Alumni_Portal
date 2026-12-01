@@ -10,7 +10,7 @@ const Registration = () => {
     name: '',
     batch: '',
     branch: 'B.Com Accounts & Finance',
-    college: 'Transcend College of Commerce',
+    college: 'Start Smart College of Commerce',
     fieldOfStudy: '',
     eduStartYear: '',
     eduEndYear: '',
@@ -229,7 +229,7 @@ const Registration = () => {
                     </label>
                     <input 
                       type="text" 
-                      placeholder="Transcend College of Commerce" 
+                      placeholder="Start Smart College of Commerce" 
                       required 
                       value={form.college}
                       onChange={(e) => setForm({...form, college: e.target.value})}

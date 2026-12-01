@@ -5,11 +5,12 @@ import { Mail, Lock, Eye, EyeOff, ArrowRight, XCircle, Info } from 'lucide-react
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { homeFor } from '../lib/roles';
+import BrandLogo from '../components/BrandLogo';
 import './Login.css';
 
 const Logo = () => (
-  <span className="o360-logo-wrap" aria-label="Transcend Group of Institutions">
-    <img src="/logo.png" alt="Transcend Group of Institutions" />
+  <span className="o360-logo-wrap">
+    <BrandLogo width={200} />
   </span>
 );
 
@@ -78,7 +79,7 @@ const Login = () => {
                 autoComplete="username"
                 autoCapitalize="none"
                 spellCheck="false"
-                placeholder="e.g. user@transcendgroup.org"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
