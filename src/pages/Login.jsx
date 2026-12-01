@@ -50,7 +50,9 @@ const Logo = () => (
 
 const friendlyError = (err) => {
   if (!err.status || [502, 503, 504].includes(err.status)) {
-    return 'Can’t reach the backend API server (502). Start the server with `npm run server` or `npm run dev:all`, or wait a moment if Render is waking up.';
+    return import.meta.env.DEV
+      ? 'Can’t reach the local backend API (port 5000). Start it with `npm run server` or `npm run dev:all`.'
+      : 'The backend server is waking up or temporarily unreachable. Please wait a few seconds and try again.';
   }
   return err.message;
 };

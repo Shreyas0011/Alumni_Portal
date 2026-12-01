@@ -1,10 +1,9 @@
 import { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, MapPin, Clock, ArrowRight, Check, CreditCard } from 'lucide-react';
+import { Calendar, MapPin, Clock, ArrowRight, Check } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
-import useRazorpay from '../hooks/useRazorpay';
 import EventCover from '../components/EventCover';
 import { isRealPhoto } from '../lib/eventImage';
 import './Events.css';
@@ -16,7 +15,6 @@ const formatDate = (d) => {
 
 const Events = () => {
   const { events, registerForEvent, unregisterFromEvent } = useData();
-  const openRazorpay = useRazorpay();
   const { user } = useAuth();
   const [toast, setToast] = useState(null);
   const [activeCategory, setActiveCategory] = useState('All');
@@ -54,28 +52,10 @@ const Events = () => {
     const alreadyRegistered = event.registrations?.some((r) => r.userId === uid);
     if (alreadyRegistered) return;
 
-    if (event.fee > 0) {
-      openRazorpay({
-        amount: event.fee,
-        eventTitle: event.title,
-        description: `Registration for ${event.title}`,
-        user,
-        onSuccess: () => {
-          registerForEvent(event.id, uid, user?.name || 'Guest');
-          setToast(`Payment successful! Registered for ${event.title} 🎉`);
-          setTimeout(() => setToast(null), 4000);
-        },
-        onFailure: (msg) => {
-          setToast(`Payment failed: ${msg}`);
-          setTimeout(() => setToast(null), 4000);
-        },
-      });
-    } else {
-      registerForEvent(event.id, uid, user?.name || 'Guest');
-      setToast(`Registered for ${event.title}!`);
-      setTimeout(() => setToast(null), 3000);
-    }
-  }, [user, openRazorpay, registerForEvent]);
+    registerForEvent(event.id, uid, user?.name || 'Guest');
+    setToast(`Registered for ${event.title}!`);
+    setTimeout(() => setToast(null), 3000);
+  }, [user, registerForEvent]);
 
   const handleUnregister = useCallback((event) => {
     unregisterFromEvent(event.id, user?.id || 'guest');
@@ -146,12 +126,10 @@ const Events = () => {
               ) : (
                 <button
                   className="reg-btn primary"
-                  style={{ maxWidth: '260px' }}
+                  style={{ maxWidth: '240px' }}
                   onClick={() => handleRegister(featuredEvent)}
                 >
-                  {featuredEvent.fee > 0
-                    ? <><CreditCard size={18} /> Register & Pay ₹{featuredEvent.fee}</>
-                    : <>Reserve Spot <ArrowRight size={18} /></>}
+                  Reserve Spot <ArrowRight size={18} />
                 </button>
               )}
             </div>
@@ -216,9 +194,7 @@ const Events = () => {
                     className="reg-btn primary"
                     onClick={() => handleRegister(event)}
                   >
-                    {event.fee > 0
-                      ? <><CreditCard size={16} /> Register & Pay ₹{event.fee}</>
-                      : <>Register Free <ArrowRight size={16} /></>}
+                    Register Now <ArrowRight size={16} />
                   </button>
                 )}
               </div>

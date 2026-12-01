@@ -22,11 +22,13 @@ const rawOrigin = process.env.CLIENT_ORIGIN || process.env.client_origin || proc
 const allowedOrigins = rawOrigin
   ? rawOrigin.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean)
   : null;
+const VERCEL_ORIGIN_RE = /^https:\/\/[a-z0-9-]+\.vercel\.app$/i;
 app.use(cors({
   origin: (origin, cb) => {
     if (!origin || !allowedOrigins || allowedOrigins.includes('*')) return cb(null, true);
     const clean = origin.replace(/\/+$/, '');
-    return cb(null, allowedOrigins.includes(clean));
+    if (allowedOrigins.includes(clean) || VERCEL_ORIGIN_RE.test(clean)) return cb(null, true);
+    return cb(null, false);
   },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
