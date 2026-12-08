@@ -35,6 +35,9 @@ export async function connectDB() {
     serverSelectionTimeoutMS: 15000,
     socketTimeoutMS: 45000,
     maxPoolSize: 10,
+    // Index builds run after the server is up (see ensureIndexes), so they
+    // don't hold up start-up after every idle spell on the free host
+    autoIndex: false,
   };
   try {
     const parsed = new URL(uri);
@@ -55,6 +58,16 @@ export async function connectDB() {
   mongoose.set('strictQuery', false);
   await mongoose.connect(uri, options);
   console.log(`[db] Connected to MongoDB database "${mongoose.connection.name}"`);
+}
+
+/* Make sure every model's indexes exist. Idempotent and cheap once built;
+   called in the background after the server starts listening. */
+export async function ensureIndexes() {
+  const results = await Promise.allSettled(
+    mongoose.modelNames().map((name) => mongoose.model(name).createIndexes())
+  );
+  const failed = results.filter((r) => r.status === 'rejected');
+  failed.forEach((r) => console.warn('[db] Index build failed:', r.reason?.message || r.reason));
 }
 
 export async function disconnectDB() {

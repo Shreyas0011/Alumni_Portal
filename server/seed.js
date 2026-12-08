@@ -93,84 +93,120 @@ export async function seedIfEmpty({ force = false } = {}) {
   return true;
 }
 
+/* Bump when adding a new one-time fix below; databases that already ran the
+   current version skip them all with a single lookup. */
+const ONE_TIME_FIXES_VERSION = 1;
+
 /**
- * One-off data fixes that are safe to run on every start (idempotent).
- * Replaces the old text-baked placeholder event images, which got cropped
- * in the layout, with real photos or with the drawn cover (empty image).
+ * Data fixes run at start-up. On a sleeping free host (Render) the server
+ * restarts after every idle spell, and the first sign-in waits for this to
+ * finish, so it must stay cheap:
+ *  - one-time fixes (renames, removed features, old images) run once per
+ *    database and are recorded in Settings;
+ *  - the remaining checks are batched and run in parallel.
  */
 export async function migrateData() {
+  const doneFixes = await Setting.findOne({ key: '_oneTimeFixesVersion' }).lean();
+  if ((doneFixes?.value ?? 0) < ONE_TIME_FIXES_VERSION) {
+    await runOneTimeFixes();
+    await Setting.updateOne(
+      { key: '_oneTimeFixesVersion' },
+      { $set: { value: ONE_TIME_FIXES_VERSION } },
+      { upsert: true }
+    );
+  }
+
+  await Promise.all([
+    // Sample messages and volunteering need the role accounts to exist first
+    ensureRoleAccounts().then(() => Promise.all([seedSampleMessages(), seedLaterLists()])),
+    ensureUpcomingEvents(),
+  ]);
+}
+
+/* Fixes that only ever need to run once per database (all idempotent). */
+async function runOneTimeFixes() {
   // Prototype rebrand: move the demo accounts from @transcendgroup.org to
   // @startsmart.edu in place (same account, password and history)
   await moveToStartSmartEmails();
+  await renameToStartSmart();
 
-  // RBAC: make sure every role has its sign-in account (never overwrites existing ones)
-  const demoPassword = getDemoPassword();
-  if (demoPassword) {
-    let passwordHash = null;
-    for (const account of ROLE_ACCOUNTS) {
-      if (await User.exists({ email: account.email })) continue;
-      passwordHash = passwordHash || (await bcrypt.hash(demoPassword, 10));
-      await User.create({ ...account, passwordHash });
-      console.log(`[migrate] Created ${account.role} account ${account.email}`);
-    }
-
-    // Keep seeded demo accounts in sync whenever SEED_DEMO_PASSWORD changes in env
-    const pwFingerprint = crypto.createHash('sha256').update(demoPassword).digest('hex');
-    const savedFp = await Setting.findOne({ key: '_demoPasswordFingerprint' }).lean();
-    if (savedFp?.value !== pwFingerprint) {
-      passwordHash = passwordHash || (await bcrypt.hash(demoPassword, 10));
-      const res = await User.updateMany(
-        { email: { $in: SEEDED_DEMO_EMAILS } },
-        { $set: { passwordHash } }
-      );
-      await Setting.updateOne(
-        { key: '_demoPasswordFingerprint' },
-        { $set: { value: pwFingerprint } },
-        { upsert: true }
-      );
-      if (res.modifiedCount) {
-        console.log(`[migrate] Synced default demo password for ${res.modifiedCount} seeded account(s).`);
-      }
-    }
-  }
   // PIN sign-in was removed: drop the old warden / mess staff accounts
   const removed = await User.collection.deleteMany({ role: { $in: ['warden', 'mess'] } });
   if (removed.deletedCount) console.log(`[migrate] Removed ${removed.deletedCount} PIN-only account(s).`);
   await User.collection.updateMany({ pinHash: { $exists: true } }, { $unset: { pinHash: '' } });
 
-  // Jobs & referrals board (added later): seed sample postings once
-  // Keep something on the calendar: add the sample upcoming events when
-  // every event in the database is already in the past
-  const today = new Date().toISOString().slice(0, 10);
-  const events = await LIST_COLLECTIONS.events.find({}).lean();
-  if (!events.some((e) => e.date && e.date >= today)) {
-    const known = new Set(events.map((e) => e.id));
-    const add = upcomingSampleEvents.filter((e) => !known.has(e.id));
-    if (add.length) {
-      await LIST_COLLECTIONS.events.insertMany(add.map((e, i) => ({ ...e, _order: events.length + i })));
-      console.log(`[migrate] Added ${add.length} upcoming sample event(s).`);
-    }
-  }
-
-  await seedSampleMessages();
-
-  await renameToStartSmart();
-
-  // Lists added after launch: seed sample content once
-  for (const [key, items] of [['jobs', initialJobs], ['volunteering', initialVolunteering], ['interviews', initialInterviews]]) {
-    if (await LIST_COLLECTIONS[key].estimatedDocumentCount()) continue;
-    await writeList(key, key === 'volunteering' ? await withFaculty(items) : items);
-    console.log(`[migrate] Added ${items.length} sample ${key} item(s).`);
-  }
-
+  // Replace the old text-baked placeholder event images (they got cropped in
+  // the layout) with real photos or with the drawn cover (empty image)
   const Events = LIST_COLLECTIONS.events;
   const stale = await Events.find({ image: /placehold\.co/i }).lean();
-  if (!stale.length) return;
-  const replacements = Object.fromEntries(initialEvents.map((e) => [e.id, e.image]));
+  if (stale.length) {
+    const replacements = Object.fromEntries(initialEvents.map((e) => [e.id, e.image]));
+    await Promise.all(
+      stale.map((e) => Events.updateOne({ id: e.id }, { $set: { image: replacements[e.id] ?? '' } }))
+    );
+    console.log(`[migrate] Updated ${stale.length} event image(s).`);
+  }
+}
+
+/* RBAC: every role has its sign-in account (never overwrites existing ones),
+   and the seeded demo accounts follow SEED_DEMO_PASSWORD when it changes. */
+async function ensureRoleAccounts() {
+  const demoPassword = getDemoPassword();
+  if (!demoPassword) return;
+  const pwFingerprint = crypto.createHash('sha256').update(demoPassword).digest('hex');
+  const [existing, savedFp] = await Promise.all([
+    User.find({ email: { $in: ROLE_ACCOUNTS.map((a) => a.email) } }, { email: 1 }).lean(),
+    Setting.findOne({ key: '_demoPasswordFingerprint' }).lean(),
+  ]);
+  const missing = ROLE_ACCOUNTS.filter((a) => !existing.some((u) => u.email === a.email));
+  const passwordChanged = savedFp?.value !== pwFingerprint;
+  if (!missing.length && !passwordChanged) return;
+
+  const passwordHash = await bcrypt.hash(demoPassword, 10);
+  if (missing.length) {
+    await User.insertMany(missing.map((account) => ({ ...account, passwordHash })));
+    missing.forEach((a) => console.log(`[migrate] Created ${a.role} account ${a.email}`));
+  }
+  if (passwordChanged) {
+    const res = await User.updateMany(
+      { email: { $in: SEEDED_DEMO_EMAILS } },
+      { $set: { passwordHash } }
+    );
+    await Setting.updateOne(
+      { key: '_demoPasswordFingerprint' },
+      { $set: { value: pwFingerprint } },
+      { upsert: true }
+    );
+    if (res.modifiedCount) {
+      console.log(`[migrate] Synced default demo password for ${res.modifiedCount} seeded account(s).`);
+    }
+  }
+}
+
+/* Keep something on the calendar: add the sample upcoming events when every
+   event in the database is already in the past. */
+async function ensureUpcomingEvents() {
+  const Events = LIST_COLLECTIONS.events;
+  const today = new Date().toISOString().slice(0, 10);
+  if (await Events.exists({ date: { $gte: today } })) return;
+  const events = await Events.find({}, { id: 1 }).lean();
+  const known = new Set(events.map((e) => e.id));
+  const add = upcomingSampleEvents.filter((e) => !known.has(e.id));
+  if (!add.length) return;
+  await Events.insertMany(add.map((e, i) => ({ ...e, _order: events.length + i })));
+  console.log(`[migrate] Added ${add.length} upcoming sample event(s).`);
+}
+
+/* Lists added after launch (jobs & referrals, volunteering, interviews):
+   seed sample content once. */
+async function seedLaterLists() {
   await Promise.all(
-    stale.map((e) => Events.updateOne({ id: e.id }, { $set: { image: replacements[e.id] ?? '' } }))
+    [['jobs', initialJobs], ['volunteering', initialVolunteering], ['interviews', initialInterviews]].map(async ([key, items]) => {
+      if (await LIST_COLLECTIONS[key].estimatedDocumentCount()) return;
+      await writeList(key, key === 'volunteering' ? await withFaculty(items) : items);
+      console.log(`[migrate] Added ${items.length} sample ${key} item(s).`);
+    })
   );
-  console.log(`[migrate] Updated ${stale.length} event image(s).`);
 }
 
 /* Sample conversations between the demo accounts, so Messages isn't empty.

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
-import { connectDB, disconnectDB } from './db.js';
+import { connectDB, disconnectDB, ensureIndexes } from './db.js';
 import { seedIfEmpty, migrateData } from './seed.js';
 import authRoutes from './routes/auth.js';
 import dataRoutes from './routes/data.js';
@@ -68,10 +68,14 @@ const start = async () => {
   await seedIfEmpty({ force: process.argv.some((a) => a.startsWith('--reseed')) });
   await migrateData();
   if (process.argv.includes('--seed-only') || process.argv.includes('--reseed-only')) {
+    await ensureIndexes();
     await disconnectDB();
     return;
   }
-  app.listen(PORT, '0.0.0.0', () => console.log(`[api] Overall360 API listening on port ${PORT}`));
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`[api] Overall360 API listening on port ${PORT}`);
+    ensureIndexes().catch(() => {});
+  });
 };
 
 start().catch((err) => {
