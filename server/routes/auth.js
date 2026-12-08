@@ -69,8 +69,8 @@ router.post('/login', async (req, res, next) => {
       return res.status(403).json({ code: 'pending', message: 'Your access request is waiting for admin approval. You’ll get an email once it’s approved.' });
     }
 
-    user.lastLogin = new Date();
-    await user.save();
+    // Note the sign-in time without making the visitor wait for that write
+    User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } }).catch(() => {});
     res.json({ token: signToken(user, session.id), user: session });
   } catch (err) { next(err); }
 });
@@ -98,8 +98,8 @@ router.post('/quick-login', async (req, res, next) => {
     if (!session) {
       return res.status(404).json({ message: 'Demo account for this role is not seeded yet.' });
     }
-    user.lastLogin = new Date();
-    await user.save();
+    // Note the sign-in time without making the visitor wait for that write
+    User.updateOne({ _id: user._id }, { $set: { lastLogin: new Date() } }).catch(() => {});
     res.json({ token: signToken(user, session.id), user: session });
   } catch (err) { next(err); }
 });

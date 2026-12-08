@@ -37,7 +37,7 @@ const listSchema = () =>
       _order: { type: Number, index: true },
     },
     { strict: false, versionKey: false, timestamps: true }
-  );
+  ).index({ email: 1 }, { sparse: true }); // sign-in looks up the alumni list by email
 
 export const LIST_COLLECTIONS = {
   achievements: mongoose.model('Achievement', listSchema(), 'achievements'),

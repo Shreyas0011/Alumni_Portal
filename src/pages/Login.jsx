@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -65,6 +65,27 @@ const Login = () => {
   const [busy, setBusy] = useState(false);
   const [quickRole, setQuickRole] = useState(null);
 
+  // The hosted API sleeps when idle; the first request after that can take
+  // up to a minute while it starts. Wake it as soon as this page opens, so it
+  // is usually ready by the time the visitor has typed their password.
+  const [waking, setWaking] = useState(false);
+  const slowTimer = useRef(null);
+  useEffect(() => {
+    api.get('/api/health').catch(() => {});
+    return () => clearTimeout(slowTimer.current);
+  }, []);
+  // If a sign-in is still waiting after a few seconds, say why instead of
+  // leaving a spinner that looks stuck
+  const watchSlow = () => {
+    clearTimeout(slowTimer.current);
+    setWaking(false);
+    slowTimer.current = setTimeout(() => setWaking(true), 4000);
+  };
+  const stopWatch = () => {
+    clearTimeout(slowTimer.current);
+    setWaking(false);
+  };
+
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -72,12 +93,15 @@ const Login = () => {
     setError(null);
     setBusy(true);
     setQuickRole(roleKey);
+    watchSlow();
     try {
       // The server identifies the role from the account (RBAC) and returns a session token
       const { user, token } = await api.post('/api/auth/login', { identifier: identifier.trim(), password: pw });
+      stopWatch();
       login(user, token);
       navigate(homeFor(user), { replace: true });
     } catch (err) {
+      stopWatch();
       setError({ tone: err.code === 'pending' ? 'info' : 'error', text: friendlyError(err) });
       setBusy(false);
       setQuickRole(null);
@@ -99,11 +123,14 @@ const Login = () => {
     setBusy(true);
     setQuickRole(acct.role);
     setEmail(acct.email);
+    watchSlow();
     try {
       const { user, token } = await api.post('/api/auth/quick-login', { role: acct.role });
+      stopWatch();
       login(user, token);
       navigate(homeFor(user), { replace: true });
     } catch (err) {
+      stopWatch();
       setError({ tone: err.code === 'pending' ? 'info' : 'error', text: friendlyError(err) });
       setBusy(false);
       setQuickRole(null);
@@ -125,6 +152,13 @@ const Login = () => {
           <h1>Sign in to Alumni Portal</h1>
           <p>Connect with your alumni community, events, and careers</p>
         </header>
+
+        {busy && waking && !error && (
+          <div className="o360-alert o360-alert--info" role="status">
+            <Info size={16} />
+            <span>Starting up the server after a quiet spell. This first sign-in can take up to a minute; after that it’s quick.</span>
+          </div>
+        )}
 
         {error && (
           <div className={`o360-alert ${error.tone === 'info' ? 'o360-alert--info' : ''}`} role="alert">
